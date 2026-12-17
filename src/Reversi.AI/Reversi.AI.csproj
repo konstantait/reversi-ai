@@ -35,6 +35,10 @@
     <Reference Include="System.Core" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AlphaBetaPlayer.cs" />
+    <Compile Include="GreedyPlayer.cs" />
+    <Compile Include="HeuristicEvaluator.cs" />
+    <Compile Include="RandomPlayer.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
