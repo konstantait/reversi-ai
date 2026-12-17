@@ -7,7 +7,8 @@ $ErrorActionPreference = 'Stop'
 
 $testAssemblyPaths = @(
     "tests\Reversi.Algebra.Tests\bin\$Configuration\Reversi.Algebra.Tests.dll",
-    "tests\Reversi.History.Tests\bin\$Configuration\Reversi.History.Tests.dll"
+    "tests\Reversi.History.Tests\bin\$Configuration\Reversi.History.Tests.dll",
+    "tests\Reversi.Tests\bin\$Configuration\Reversi.Tests.dll"
 )
 
 try {

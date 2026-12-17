@@ -15,6 +15,18 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.Cli", "src\Reversi.
 		{DC226A85-F2F1-4404-A9DC-5E0854AEC435} = {DC226A85-F2F1-4404-A9DC-5E0854AEC435}
 	EndProjectSection
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.Core", "src\Reversi.Core\Reversi.Core.csproj", "{E295B215-B5EA-4986-9F1E-EC14EF618B87}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.AI", "src\Reversi.AI\Reversi.AI.csproj", "{D8A5A18A-668F-44AA-A6D5-5042695DF083}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.Controllers", "src\Reversi.Controllers\Reversi.Controllers.csproj", "{15ED683F-6461-4882-9FF2-5BF54FBB3916}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.Rendering", "src\Reversi.Rendering\Reversi.Rendering.csproj", "{C07291F0-C2DB-40C1-857E-40CAF334FD0B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.Trainer", "src\Reversi.Trainer\Reversi.Trainer.csproj", "{0AA94A38-3799-4126-9E34-3986FF554CEC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.Tests", "tests\Reversi.Tests\Reversi.Tests.csproj", "{CD065602-72C9-43A6-947B-BB74BACC0FF1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -41,6 +53,30 @@ Global
 		{1E091B5A-0CBB-4E38-9885-E74E8BFFD265}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1E091B5A-0CBB-4E38-9885-E74E8BFFD265}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1E091B5A-0CBB-4E38-9885-E74E8BFFD265}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E295B215-B5EA-4986-9F1E-EC14EF618B87}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E295B215-B5EA-4986-9F1E-EC14EF618B87}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E295B215-B5EA-4986-9F1E-EC14EF618B87}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E295B215-B5EA-4986-9F1E-EC14EF618B87}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D8A5A18A-668F-44AA-A6D5-5042695DF083}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D8A5A18A-668F-44AA-A6D5-5042695DF083}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D8A5A18A-668F-44AA-A6D5-5042695DF083}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D8A5A18A-668F-44AA-A6D5-5042695DF083}.Release|Any CPU.Build.0 = Release|Any CPU
+		{15ED683F-6461-4882-9FF2-5BF54FBB3916}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{15ED683F-6461-4882-9FF2-5BF54FBB3916}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{15ED683F-6461-4882-9FF2-5BF54FBB3916}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{15ED683F-6461-4882-9FF2-5BF54FBB3916}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C07291F0-C2DB-40C1-857E-40CAF334FD0B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C07291F0-C2DB-40C1-857E-40CAF334FD0B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C07291F0-C2DB-40C1-857E-40CAF334FD0B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C07291F0-C2DB-40C1-857E-40CAF334FD0B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0AA94A38-3799-4126-9E34-3986FF554CEC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0AA94A38-3799-4126-9E34-3986FF554CEC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0AA94A38-3799-4126-9E34-3986FF554CEC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0AA94A38-3799-4126-9E34-3986FF554CEC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CD065602-72C9-43A6-947B-BB74BACC0FF1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CD065602-72C9-43A6-947B-BB74BACC0FF1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CD065602-72C9-43A6-947B-BB74BACC0FF1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CD065602-72C9-43A6-947B-BB74BACC0FF1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
