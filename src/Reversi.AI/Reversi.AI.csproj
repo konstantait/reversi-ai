@@ -44,6 +44,8 @@
     <Compile Include="LinearEvaluator.cs" />
     <Compile Include="MatchResult.cs" />
     <Compile Include="MatchRunner.cs" />
+    <Compile Include="MoveAnalyzer.cs" />
+    <Compile Include="MoveScore.cs" />
     <Compile Include="RandomPlayer.cs" />
     <Compile Include="TdTrainer.cs" />
     <Compile Include="WeightsStorage.cs" />
