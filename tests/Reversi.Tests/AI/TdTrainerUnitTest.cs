@@ -1112,6 +1112,36 @@ namespace Reversi.Tests.AI
             Assert.AreEqual(1, events);
         }
 
+        // L20: Schedule of games k >= 2 by A.4 with K = 3: alpha_k = 0.1 + (0.05 - 0.1) * (k - 1) / 2 gives 0.1, 0.075, 0.05;
+        // epsilon_k = 0.6 + (0.0 - 0.6) * (k - 1) / 2 gives 0.6, 0.3, 0.0. After each TrainGame the trainer equals a chain
+        // of PlayGame calls with these literals on one generator new Random(7), each game from the initial position with
+        // black to move and the weights of the previous game. In double AlphaAt(2) is 0.07500000000000001, one unit
+        // in the last place from the literal 0.075, so the weights are compared with the tolerance 1e-12.
+        [TestMethod]
+        public void TrainGame_ThreeGames_FollowsAlphaAndEpsilonSchedule()
+        {
+            // Arrange
+            var trainer = new TdTrainer(new ExperimentConfig(3, 0.1, 0.05, 0.6, 0.0, 1, 1, 100.0, 7), new Random(7));
+            double[] alphas = { 0.1, 0.075, 0.05 };
+            double[] epsilons = { 0.6, 0.3, 0.0 };
+            var chainRandom = new Random(7);
+            ISparseVector chainWeights = new SparseVector(389);
+
+            for (int game = 0; game < 3; game++)
+            {
+                var transitions = new List<Move?>();
+                chainWeights = TdTrainer.PlayGame(chainWeights, Board.CreateInitial(), PlayerColor.Black, alphas[game], epsilons[game], chainRandom, transitions, CancellationToken.None);
+
+                // Act
+                trainer.TrainGame(CancellationToken.None);
+
+                // Assert
+                Assert.AreEqual(game + 1, trainer.GamesPlayed);
+                Assert.IsTrue(chainWeights.ApproximatelyEquals(trainer.Weights, Tolerance), "Game " + (game + 1));
+                CollectionAssert.AreEqual(transitions, trainer.LastGame, "Game " + (game + 1));
+            }
+        }
+
         // Asserts that PlayGame with valid other arguments rejects alpha or epsilon with ArgumentOutOfRangeException.
         private static void AssertPlayGameOutOfRange(double alpha, double epsilon)
         {

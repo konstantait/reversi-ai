@@ -104,6 +104,113 @@ namespace Reversi.Tests.Core
             "........\n" +
             ".......W";
 
+        // Black plays d4 and closes a run of white discs in each of the 8 directions ("star"):
+        // north-west c3, b2 (closed by a1); north d3 (d2); north-east e3, f2 (g1); west c4 (b4);
+        // east e4, f4, g4 (h4); south-west c5 (b6); south d5, d6 (d7); south-east e5, f6, g7 (h8).
+        private const string StarText =
+            "B.....B.\n" +
+            ".W.B.W..\n" +
+            "..WWW...\n" +
+            ".BW.WWWB\n" +
+            "..WWW...\n" +
+            ".B.W.W..\n" +
+            "...B..W.\n" +
+            ".......B";
+
+        private const string StarAfterD4Text =
+            "B.....B.\n" +
+            ".B.B.B..\n" +
+            "..BBB...\n" +
+            ".BBBBBBB\n" +
+            "..BBB...\n" +
+            ".B.B.B..\n" +
+            "...B..B.\n" +
+            ".......B";
+
+        // Black plays a1: east b1-g1 (closed by h1), south a2-a7 (a8), south-east b2-g7 (h8); 6 white discs each.
+        private const string CornerA1Text =
+            ".WWWWWWB\n" +
+            "WW......\n" +
+            "W.W.....\n" +
+            "W..W....\n" +
+            "W...W...\n" +
+            "W....W..\n" +
+            "W.....W.\n" +
+            "B......B";
+
+        private const string CornerA1AfterText =
+            "BBBBBBBB\n" +
+            "BB......\n" +
+            "B.B.....\n" +
+            "B..B....\n" +
+            "B...B...\n" +
+            "B....B..\n" +
+            "B.....B.\n" +
+            "B......B";
+
+        // Black plays h1: west g1-b1 (closed by a1), south h2-h7 (h8), south-west g2-b7 (a8); 6 white discs each.
+        private const string CornerH1Text =
+            "BWWWWWW.\n" +
+            "......WW\n" +
+            ".....W.W\n" +
+            "....W..W\n" +
+            "...W...W\n" +
+            "..W....W\n" +
+            ".W.....W\n" +
+            "B......B";
+
+        private const string CornerH1AfterText =
+            "BBBBBBBB\n" +
+            "......BB\n" +
+            ".....B.B\n" +
+            "....B..B\n" +
+            "...B...B\n" +
+            "..B....B\n" +
+            ".B.....B\n" +
+            "B......B";
+
+        // Black plays a8: north a7-a2 (closed by a1), east b8-g8 (h8), north-east b7-g2 (h1); 6 white discs each.
+        private const string CornerA8Text =
+            "B......B\n" +
+            "W.....W.\n" +
+            "W....W..\n" +
+            "W...W...\n" +
+            "W..W....\n" +
+            "W.W.....\n" +
+            "WW......\n" +
+            ".WWWWWWB";
+
+        private const string CornerA8AfterText =
+            "B......B\n" +
+            "B.....B.\n" +
+            "B....B..\n" +
+            "B...B...\n" +
+            "B..B....\n" +
+            "B.B.....\n" +
+            "BB......\n" +
+            "BBBBBBBB";
+
+        // Black plays h8: north h7-h2 (closed by h1), west g8-b8 (a8), north-west g7-b2 (a1); 6 white discs each.
+        private const string CornerH8Text =
+            "B......B\n" +
+            ".W.....W\n" +
+            "..W....W\n" +
+            "...W...W\n" +
+            "....W..W\n" +
+            ".....W.W\n" +
+            "......WW\n" +
+            "BWWWWWW.";
+
+        private const string CornerH8AfterText =
+            "B......B\n" +
+            ".B.....B\n" +
+            "..B....B\n" +
+            "...B...B\n" +
+            "....B..B\n" +
+            ".....B.B\n" +
+            "......BB\n" +
+            "BBBBBBBB";
+
         // C02: Black has exactly 4 moves in the initial position: d3, c4, f5, e6 in this order.
         [TestMethod]
         public void GetValidMoves_InitialBlack_ReturnsD3C4F5E6()
@@ -586,6 +693,126 @@ namespace Reversi.Tests.Core
 
             // Act & Assert
             Assert.ThrowsException<ArgumentException>(() => Rules.HasValidMove(board, (PlayerColor)0));
+        }
+
+        // C20: Black d4 closes runs in all 8 directions at once (see StarText); GetFlips returns
+        // the 15 discs of the 8 runs in ascending cell order.
+        [TestMethod]
+        public void GetFlips_StarAllEightDirections_ReturnsAllRunsInCellOrder()
+        {
+            // Arrange
+            Board board = CreateBoard(StarText);
+
+            // Act
+            Move[] flips = Rules.GetFlips(board, PlayerColor.Black, Move.Parse("d4"));
+
+            // Assert
+            CollectionAssert.AreEqual(
+                ParseMoves("b2", "f2", "c3", "d3", "e3", "c4", "e4", "f4", "g4", "c5", "d5", "e5", "d6", "f6", "g7"),
+                flips);
+        }
+
+        // C20: Black d4 on StarText flips all 8 runs and places the new disc; the source board is unchanged.
+        [TestMethod]
+        public void Apply_StarAllEightDirections_FlipsAllRuns()
+        {
+            // Arrange
+            Board board = CreateBoard(StarText);
+
+            // Act
+            Board result = Rules.Apply(board, PlayerColor.Black, Move.Parse("d4"));
+
+            // Assert
+            Assert.AreEqual(StarAfterD4Text, result.ToString());
+            Assert.AreEqual(StarText, board.ToString());
+        }
+
+        // C21: Black a1 closes three runs of 6 discs on the opposite edges (east, south, south-east):
+        // GetFlips returns 18 discs in cell order, and Apply gives the exact board.
+        [TestMethod]
+        public void GetFlipsAndApply_CornerA1ThreeEdgeRuns_FlipsEighteen()
+        {
+            // Arrange
+            Board board = CreateBoard(CornerA1Text);
+
+            // Act
+            Move[] flips = Rules.GetFlips(board, PlayerColor.Black, Move.Parse("a1"));
+            Board result = Rules.Apply(board, PlayerColor.Black, Move.Parse("a1"));
+
+            // Assert
+            CollectionAssert.AreEqual(
+                ParseMoves("b1", "c1", "d1", "e1", "f1", "g1", "a2", "b2", "a3", "c3", "a4", "d4", "a5", "e5", "a6", "f6", "a7", "g7"),
+                flips);
+            Assert.AreEqual(CornerA1AfterText, result.ToString());
+        }
+
+        // C21: Black h1 closes three runs of 6 discs on the opposite edges (west, south, south-west):
+        // GetFlips returns 18 discs in cell order, and Apply gives the exact board.
+        [TestMethod]
+        public void GetFlipsAndApply_CornerH1ThreeEdgeRuns_FlipsEighteen()
+        {
+            // Arrange
+            Board board = CreateBoard(CornerH1Text);
+
+            // Act
+            Move[] flips = Rules.GetFlips(board, PlayerColor.Black, Move.Parse("h1"));
+            Board result = Rules.Apply(board, PlayerColor.Black, Move.Parse("h1"));
+
+            // Assert
+            CollectionAssert.AreEqual(
+                ParseMoves("b1", "c1", "d1", "e1", "f1", "g1", "g2", "h2", "f3", "h3", "e4", "h4", "d5", "h5", "c6", "h6", "b7", "h7"),
+                flips);
+            Assert.AreEqual(CornerH1AfterText, result.ToString());
+        }
+
+        // C21: Black a8 closes three runs of 6 discs on the opposite edges (north, east, north-east):
+        // GetFlips returns 18 discs in cell order, and Apply gives the exact board.
+        [TestMethod]
+        public void GetFlipsAndApply_CornerA8ThreeEdgeRuns_FlipsEighteen()
+        {
+            // Arrange
+            Board board = CreateBoard(CornerA8Text);
+
+            // Act
+            Move[] flips = Rules.GetFlips(board, PlayerColor.Black, Move.Parse("a8"));
+            Board result = Rules.Apply(board, PlayerColor.Black, Move.Parse("a8"));
+
+            // Assert
+            CollectionAssert.AreEqual(
+                ParseMoves("a2", "g2", "a3", "f3", "a4", "e4", "a5", "d5", "a6", "c6", "a7", "b7", "b8", "c8", "d8", "e8", "f8", "g8"),
+                flips);
+            Assert.AreEqual(CornerA8AfterText, result.ToString());
+        }
+
+        // C21: Black h8 closes three runs of 6 discs on the opposite edges (north, west, north-west):
+        // GetFlips returns 18 discs in cell order, and Apply gives the exact board.
+        [TestMethod]
+        public void GetFlipsAndApply_CornerH8ThreeEdgeRuns_FlipsEighteen()
+        {
+            // Arrange
+            Board board = CreateBoard(CornerH8Text);
+
+            // Act
+            Move[] flips = Rules.GetFlips(board, PlayerColor.Black, Move.Parse("h8"));
+            Board result = Rules.Apply(board, PlayerColor.Black, Move.Parse("h8"));
+
+            // Assert
+            CollectionAssert.AreEqual(
+                ParseMoves("b2", "h2", "c3", "h3", "d4", "h4", "e5", "h5", "f6", "h6", "g7", "h7", "b8", "c8", "d8", "e8", "f8", "g8"),
+                flips);
+            Assert.AreEqual(CornerH8AfterText, result.ToString());
+        }
+
+        // Parses moves from "a1" to "h8" in the given order.
+        private static Move[] ParseMoves(params string[] texts)
+        {
+            var moves = new Move[texts.Length];
+            for (int index = 0; index < texts.Length; index++)
+            {
+                moves[index] = Move.Parse(texts[index]);
+            }
+
+            return moves;
         }
 
         // Builds a board from text in the Board.ToString format.

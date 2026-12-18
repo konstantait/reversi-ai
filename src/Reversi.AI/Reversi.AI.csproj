@@ -42,6 +42,8 @@
     <Compile Include="HeuristicEvaluator.cs" />
     <Compile Include="LearnedPlayer.cs" />
     <Compile Include="LinearEvaluator.cs" />
+    <Compile Include="MatchResult.cs" />
+    <Compile Include="MatchRunner.cs" />
     <Compile Include="RandomPlayer.cs" />
     <Compile Include="TdTrainer.cs" />
     <Compile Include="WeightsStorage.cs" />

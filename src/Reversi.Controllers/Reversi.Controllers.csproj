@@ -35,12 +35,23 @@
     <Reference Include="System.Core" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="IBoardView.cs" />
+    <Compile Include="ITrainerView.cs" />
+    <Compile Include="ModelRegistry.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="ReplayController.cs" />
+    <Compile Include="TrainerAction.cs" />
+    <Compile Include="TrainerController.cs" />
+    <Compile Include="TrainerMode.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Reversi.AI\Reversi.AI.csproj">
       <Project>{D8A5A18A-668F-44AA-A6D5-5042695DF083}</Project>
       <Name>Reversi.AI</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Reversi.Algebra\Reversi.Algebra.csproj">
+      <Project>{65F8F1B4-03B9-46CF-A48E-8BC9647B789B}</Project>
+      <Name>Reversi.Algebra</Name>
     </ProjectReference>
     <ProjectReference Include="..\Reversi.Core\Reversi.Core.csproj">
       <Project>{E295B215-B5EA-4986-9F1E-EC14EF618B87}</Project>

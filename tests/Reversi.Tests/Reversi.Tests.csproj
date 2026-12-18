@@ -56,9 +56,15 @@
     <Compile Include="AI\HeuristicEvaluatorUnitTest.cs" />
     <Compile Include="AI\LearnedPlayerUnitTest.cs" />
     <Compile Include="AI\LinearEvaluatorUnitTest.cs" />
+    <Compile Include="AI\MatchResultUnitTest.cs" />
+    <Compile Include="AI\MatchRunnerUnitTest.cs" />
     <Compile Include="AI\RandomPlayerUnitTest.cs" />
     <Compile Include="AI\TdTrainerUnitTest.cs" />
     <Compile Include="AI\WeightsStorageUnitTest.cs" />
+    <Compile Include="Controllers\ModelRegistryUnitTest.cs" />
+    <Compile Include="Controllers\ReplayControllerIntegrationTest.cs" />
+    <Compile Include="Controllers\TrainerControllerIntegrationTest.cs" />
+    <Compile Include="Controllers\TrainerControllerUnitTest.cs" />
     <Compile Include="Core\BoardUnitTest.cs" />
     <Compile Include="Core\GameUnitTest.cs" />
     <Compile Include="Core\MoveUnitTest.cs" />
