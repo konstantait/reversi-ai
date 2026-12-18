@@ -35,7 +35,11 @@
     <Reference Include="System.Core" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="GameController.cs" />
+    <Compile Include="GameLevel.cs" />
+    <Compile Include="GameViewState.cs" />
     <Compile Include="IBoardView.cs" />
+    <Compile Include="IGameView.cs" />
     <Compile Include="ITrainerView.cs" />
     <Compile Include="ModelRegistry.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

@@ -574,6 +574,22 @@ namespace Reversi.Tests.Core
             Assert.AreEqual(3, restored.History.Count);
         }
 
+        // C29: The side to move has no move and the opponent has one, but the board of the next snapshot is another one:
+        // a forced pass must keep the board, so the history is rejected.
+        [TestMethod]
+        public void Constructor_ForcedPassWithChangedBoard_ThrowsArgumentException()
+        {
+            // Arrange
+            var history = new SnapshotStack(new[]
+            {
+                CreateSnapshot(WhiteMustPassText, PlayerColor.White, 41),
+                CreateSnapshot(PassScenarioText, PlayerColor.Black, 42),
+            });
+
+            // Act & Assert
+            AssertRejected(history, 42);
+        }
+
         // Builds a board from text in the Board.ToString format.
         private static Board CreateBoard(string text)
         {

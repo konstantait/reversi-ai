@@ -62,6 +62,8 @@
     <Compile Include="AI\RandomPlayerUnitTest.cs" />
     <Compile Include="AI\TdTrainerUnitTest.cs" />
     <Compile Include="AI\WeightsStorageUnitTest.cs" />
+    <Compile Include="Controllers\GameControllerIntegrationTest.cs" />
+    <Compile Include="Controllers\GameLevelUnitTest.cs" />
     <Compile Include="Controllers\ModelRegistryUnitTest.cs" />
     <Compile Include="Controllers\ReplayControllerIntegrationTest.cs" />
     <Compile Include="Controllers\TrainerControllerIntegrationTest.cs" />
