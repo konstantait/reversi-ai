@@ -50,9 +50,15 @@
   <ItemGroup>
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="AI\AlphaBetaPlayerUnitTest.cs" />
+    <Compile Include="AI\ExperimentConfigUnitTest.cs" />
+    <Compile Include="AI\FeatureExtractorUnitTest.cs" />
     <Compile Include="AI\GreedyPlayerUnitTest.cs" />
     <Compile Include="AI\HeuristicEvaluatorUnitTest.cs" />
+    <Compile Include="AI\LearnedPlayerUnitTest.cs" />
+    <Compile Include="AI\LinearEvaluatorUnitTest.cs" />
     <Compile Include="AI\RandomPlayerUnitTest.cs" />
+    <Compile Include="AI\TdTrainerUnitTest.cs" />
+    <Compile Include="AI\WeightsStorageUnitTest.cs" />
     <Compile Include="Core\BoardUnitTest.cs" />
     <Compile Include="Core\GameUnitTest.cs" />
     <Compile Include="Core\MoveUnitTest.cs" />

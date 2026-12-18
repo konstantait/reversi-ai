@@ -36,9 +36,15 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="AlphaBetaPlayer.cs" />
+    <Compile Include="ExperimentConfig.cs" />
+    <Compile Include="FeatureExtractor.cs" />
     <Compile Include="GreedyPlayer.cs" />
     <Compile Include="HeuristicEvaluator.cs" />
+    <Compile Include="LearnedPlayer.cs" />
+    <Compile Include="LinearEvaluator.cs" />
     <Compile Include="RandomPlayer.cs" />
+    <Compile Include="TdTrainer.cs" />
+    <Compile Include="WeightsStorage.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
