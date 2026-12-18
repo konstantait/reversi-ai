@@ -1112,6 +1112,70 @@ namespace Reversi.Tests.AI
             Assert.AreEqual(1, events);
         }
 
+        // L23: The cancellation is observed before every move: from WhiteMustPassText with black to move the only move f8
+        // ends the game, and the generator cancels the token on its NextDouble (0.5, epsilon 0). PlayGame throws nothing:
+        // with zero weights and alpha 0.5 it returns the weights after the terminal update with target +1, because the game
+        // is finished before the next check of the token.
+        [TestMethod]
+        public void PlayGame_CancelledDuringLastMove_ReturnsTerminalUpdate()
+        {
+            // Arrange
+            double alpha = 0.5;
+            Board s0 = CreateBoard(WhiteMustPassText);
+            double[] expected = ExpectedStep(new double[389], ExpectedFeatures(s0, PlayerColor.Black), 1.0, alpha);
+            var source = new CancellationTokenSource();
+            var random = new ScriptedRandom(new[] { 0.5 }, new int[0]);
+            random.CancelAtCall = 1;
+            random.CancelSource = source;
+            var transitions = new List<Move?>();
+
+            // Act
+            ISparseVector result = TdTrainer.PlayGame(new SparseVector(389), s0, PlayerColor.Black, alpha, 0.0, random, transitions, source.Token);
+
+            // Assert
+            Assert.IsTrue(source.IsCancellationRequested);
+            Assert.AreEqual(1, random.Calls);
+            AssertWeights(expected, result);
+            CollectionAssert.AreEqual(new Move?[] { Move.Parse("f8") }, transitions);
+        }
+
+        // L24: The generator (new Random(6) with a counter) cancels the token on its last call in the first game, that is
+        // during the last move, after the last check of the token: the game is counted - GamesPlayed 1, GameCompleted once,
+        // LastGame and the weights of the reference trainer. The next TrainGame with the same token throws
+        // OperationCanceledException and changes neither the weights nor the counter.
+        [TestMethod]
+        public void TrainGame_CancelledDuringLastMove_CountsGame()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(3);
+            var counting = new FaultyRandom(6);
+            var reference = new TdTrainer(config, counting);
+            reference.TrainGame(CancellationToken.None);
+            var source = new CancellationTokenSource();
+            var random = new FaultyRandom(6);
+            random.CancelSource = source;
+            random.CancelAtCall = counting.Calls;
+            var trainer = new TdTrainer(config, random);
+            int events = 0;
+            trainer.GameCompleted += (sender, args) => events++;
+
+            // Act
+            trainer.TrainGame(source.Token);
+
+            // Assert
+            Assert.IsTrue(source.IsCancellationRequested);
+            Assert.AreEqual(counting.Calls, random.Calls);
+            Assert.AreEqual(1, trainer.GamesPlayed);
+            Assert.AreEqual(1, events);
+            CollectionAssert.AreEqual(reference.LastGame, trainer.LastGame);
+            Assert.AreEqual(reference.Weights, trainer.Weights);
+            ISparseVector weights = trainer.Weights;
+            Assert.ThrowsException<OperationCanceledException>(() => trainer.TrainGame(source.Token));
+            Assert.AreEqual(1, trainer.GamesPlayed);
+            Assert.AreEqual(weights, trainer.Weights);
+            Assert.AreEqual(1, events);
+        }
+
         // L20: Schedule of games k >= 2 by A.4 with K = 3: alpha_k = 0.1 + (0.05 - 0.1) * (k - 1) / 2 gives 0.1, 0.075, 0.05;
         // epsilon_k = 0.6 + (0.0 - 0.6) * (k - 1) / 2 gives 0.6, 0.3, 0.0. After each TrainGame the trainer equals a chain
         // of PlayGame calls with these literals on one generator new Random(7), each game from the initial position with

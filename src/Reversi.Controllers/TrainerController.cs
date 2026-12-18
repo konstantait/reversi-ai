@@ -11,6 +11,8 @@ namespace Reversi.Controllers
     /// Controller of the trainer: training with control matches, matches of chosen opponents, the weights file and
     /// the replay of the last games. Works with the view through <see cref="ITrainerView"/>; the availability of
     /// actions depends on <see cref="TrainerMode"/>. Training and matches run in a background task.
+    /// After every completed training game its weights become the active model and the game becomes the last training
+    /// game for the replay; the view gets the progress only every N games and after the last one.
     /// A pause takes effect between finished training games: after the game that is being played and, when that game
     /// completes a control interval, after its control point; the cancellation token is cancelled only by
     /// <see cref="Stop"/> and <see cref="Close"/>. During a match the progress is shown after every
@@ -352,7 +354,7 @@ namespace Reversi.Controllers
         }
 
         /// <summary>
-        /// Loads the last published training game into the replay; before the first one, an empty game.
+        /// Loads the last completed training game into the replay; before the first one, an empty game.
         /// </summary>
         public void ShowLastTrainingGame()
         {
@@ -583,13 +585,15 @@ namespace Reversi.Controllers
             }
         }
 
-        // Subscriber of TdTrainer.GameCompleted: counts the game; every N games and after the last one
-        // publishes the model and shows the progress.
+        // Subscriber of TdTrainer.GameCompleted: after every game publishes the model and the last training game, then
+        // counts the game, in this order, so the weights read after GamesPlayed = k belong to game k or k + 1; every N
+        // games and after the last one shows the progress.
         private void OnTrainingGameCompleted(object sender, EventArgs e)
         {
             var current = (TdTrainer)sender;
             ExperimentConfig config = current.Config;
             int games = current.GamesPlayed;
+            Publish(current);
             lock (sync)
             {
                 gamesPlayed = games;
@@ -597,7 +601,6 @@ namespace Reversi.Controllers
 
             if (games % config.ControlInterval == 0 || games == config.Games)
             {
-                Publish(current);
                 ShowProgress(games, config.Games);
             }
         }

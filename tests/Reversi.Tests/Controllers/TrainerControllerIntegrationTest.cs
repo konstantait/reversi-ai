@@ -1002,6 +1002,160 @@ namespace Reversi.Tests.Controllers
             }
         }
 
+        // K19: The weights file saved before the training keeps its bytes after an OverflowException of the training
+        // generator on its 5th call in the 3rd game (N = 1, 4 games).
+        [TestMethod]
+        public void Training_OverflowInsideGame_KeepsSavedWeightsFile()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(4, 1, 1, 8);
+            ModelRegistry.Instance.SetModel(CreateWeights(), config.ToString());
+            var random = new ActingRandom(config.Seed);
+            random.ActAtCall = CountTrainingCalls(config, 2) + 5;
+            random.Act = () => { throw new OverflowException("Test generator overflow."); };
+            var view = new FakeTrainerView();
+            var controller = new TrainerController(view, new ReplayController(new FakeBoardView()), seed => random);
+            string path = TempPath();
+            try
+            {
+                controller.SaveWeights(path);
+                byte[] before = File.ReadAllBytes(path);
+
+                // Act
+                Assert.IsTrue(Start(controller, config).Wait(TimeSpan.FromSeconds(120)));
+
+                // Assert
+                Assert.AreEqual(2, controller.GamesPlayed);
+                Assert.AreEqual(1, view.Errors.Count);
+                StringAssert.StartsWith(view.Errors[0], "OverflowException: ");
+                CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        // K19: The weights file saved before the training keeps its bytes after Stop from the training generator on its
+        // 5th call in the 3rd game (N = 1, 4 games).
+        [TestMethod]
+        public void Training_StopInsideGame_KeepsSavedWeightsFile()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(4, 1, 1, 8);
+            ModelRegistry.Instance.SetModel(CreateWeights(), config.ToString());
+            var random = new ActingRandom(config.Seed);
+            var view = new FakeTrainerView();
+            var controller = new TrainerController(view, new ReplayController(new FakeBoardView()), seed => random);
+            random.ActAtCall = CountTrainingCalls(config, 2) + 5;
+            random.Act = () => controller.Stop();
+            string path = TempPath();
+            try
+            {
+                controller.SaveWeights(path);
+                byte[] before = File.ReadAllBytes(path);
+
+                // Act
+                Assert.IsTrue(Start(controller, config).Wait(TimeSpan.FromSeconds(120)));
+
+                // Assert
+                Assert.AreEqual(TrainerMode.Idle, controller.Mode);
+                Assert.AreEqual(2, controller.GamesPlayed);
+                Assert.AreEqual(0, view.Errors.Count);
+                CollectionAssert.AreEqual(before, File.ReadAllBytes(path));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        // K20: Training of 200 games, N = 200, control 1: while it runs, GamesPlayed is read before and after
+        // ModelRegistry.GetWeights. At least one read is consistent (the same k before and after, 0 < k < 200), and every
+        // consistent read holds the weights of the reference trainer after k or k + 1 games.
+        [TestMethod]
+        public void Training_EveryGame_PublishesWeights()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(200, 200, 1, 13);
+            List<ISparseVector> reference = ReferenceWeightsByGame(config);
+            var controller = CreateController(new FakeTrainerView(), new FakeBoardView());
+            int consistent = 0;
+            var wrong = new List<int>();
+
+            // Act
+            Task task = Start(controller, config);
+            while (!task.IsCompleted)
+            {
+                int before = controller.GamesPlayed;
+                ISparseVector weights = ModelRegistry.Instance.GetWeights();
+                int after = controller.GamesPlayed;
+                if (before != after || before <= 0 || before >= config.Games)
+                {
+                    continue;
+                }
+
+                consistent++;
+                if (!weights.Equals(reference[before]) && !weights.Equals(reference[before + 1]) && wrong.Count < 10)
+                {
+                    wrong.Add(before);
+                }
+            }
+
+            // Assert
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
+            Assert.AreEqual(config.Games, controller.GamesPlayed);
+            Assert.IsTrue(consistent > 0, "No consistent read during the training");
+            Assert.AreEqual(0, wrong.Count, "Other weights after games " + string.Join(", ", wrong));
+        }
+
+        // K21: In the same run (200 games, N = 200), ShowLastTrainingGame while 0 < GamesPlayed < 200 shows a game that is
+        // not empty: positionCount > 1.
+        [TestMethod]
+        public void ShowLastTrainingGame_DuringTraining_ShowsCompletedGame()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(200, 200, 1, 13);
+            var boardView = new FakeBoardView();
+            var controller = CreateController(new FakeTrainerView(), boardView);
+            int shown = -1;
+
+            // Act
+            Task task = Start(controller, config);
+            while (!task.IsCompleted && shown < 0)
+            {
+                if (controller.GamesPlayed <= 0)
+                {
+                    continue;
+                }
+
+                controller.ShowLastTrainingGame();
+                if (controller.GamesPlayed < config.Games)
+                {
+                    shown = boardView.Positions.Count - 1;
+                }
+            }
+
+            // Assert
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
+            Assert.IsTrue(shown >= 0, "ShowLastTrainingGame was not called during the training");
+            Assert.IsTrue(boardView.Positions[shown].PositionCount > 1, "Position count " + boardView.Positions[shown].PositionCount);
+        }
+
+        // Weights of the reference trainer after 0, 1, ..., Games games.
+        private static List<ISparseVector> ReferenceWeightsByGame(ExperimentConfig config)
+        {
+            var trainer = new TdTrainer(config, new Random(config.Seed));
+            var weights = new List<ISparseVector> { trainer.Weights };
+            while (trainer.GamesPlayed < config.Games)
+            {
+                trainer.TrainGame(CancellationToken.None);
+                weights.Add(trainer.Weights);
+            }
+
+            return weights;
+        }
+
         // Config with alpha 0.1 to 0.05, epsilon 0.1 to 0.05, scale 100. Epsilon ends above 0: with the end 0 and 4 games
         // EpsilonAt(4) rounds to -1.4e-17, and the last game is rejected by PlayGame.
         private static ExperimentConfig CreateConfig(int games, int controlInterval, int controlGames, int seed)

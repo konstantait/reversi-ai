@@ -87,7 +87,12 @@ function Get-ReportHeader([string]$title, [string]$repositoryRoot, [string]$para
         ('| Operating system | ' + $system.Caption + ' ' + $system.Version + ' |'),
         ('| PowerShell | ' + $PSVersionTable.PSVersion.ToString() + ' |'),
         '| Configuration | Release |',
-        ('| Parameters | ' + $parameters + ' |'))
+        ('| Parameters | ' + $parameters + ' |'),
+        # Protocol of A.6: the versions of the evaluators and of the weights file, and the tie-breaking rule.
+        '| Heuristic weights version | h1 |',
+        ('| Feature schema | ' + [Reversi.AI.FeatureExtractor]::SchemaVersion.ToString($culture) + ' |'),
+        '| Weights format | REVERSI-WEIGHTS v1 |',
+        '| Tie-breaking | the first move in the cell order (c = 8·r + k) among equal scores |')
     return $lines
 }
 
