@@ -96,6 +96,7 @@ namespace Reversi.AI
 
         /// <summary>
         /// Returns AlphaStart + (AlphaEnd - AlphaStart) * (game - 1) / (Games - 1); AlphaStart when Games is 1.
+        /// The last game gets exactly AlphaEnd, and every other value is kept between AlphaStart and AlphaEnd.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="game"/> is outside 1 to Games.</exception>
         public double AlphaAt(int game)
@@ -105,6 +106,7 @@ namespace Reversi.AI
 
         /// <summary>
         /// Returns EpsilonStart + (EpsilonEnd - EpsilonStart) * (game - 1) / (Games - 1); EpsilonStart when Games is 1.
+        /// The last game gets exactly EpsilonEnd, and every other value is kept between EpsilonStart and EpsilonEnd.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="game"/> is outside 1 to Games.</exception>
         public double EpsilonAt(int game)
@@ -140,7 +142,13 @@ namespace Reversi.AI
                 return start;
             }
 
-            return start + (end - start) * (game - 1) / (Games - 1);
+            if (game == Games)
+            {
+                return end;
+            }
+
+            double value = start + (end - start) * (game - 1) / (Games - 1);
+            return Math.Max(Math.Min(start, end), Math.Min(Math.Max(start, end), value));
         }
 
         private static void CheckCount(int value, string parameterName)

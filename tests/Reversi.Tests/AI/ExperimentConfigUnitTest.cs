@@ -554,6 +554,102 @@ namespace Reversi.Tests.AI
             Assert.AreEqual("games=3 alpha=0.1:0.05 epsilon=1:0 interval=1 control=2 scale=12.5 seed=-7", text);
         }
 
+        // L21: With 4 games, alpha 0.1 to 0.05 and epsilon 0.1 to 0.0 the last game has exactly the end values.
+        // The formula of A.4 alone gives AlphaAt(4) = 0.049999999999999996 and EpsilonAt(4) = -1.3877787807814457E-17.
+        [TestMethod]
+        public void AlphaAtEpsilonAt_LastOfFourGames_ReturnExactEnds()
+        {
+            // Arrange
+            var config = new ExperimentConfig(4, 0.1, 0.05, 0.1, 0.0, 1, 1, 100.0, 8);
+
+            // Act
+            double alpha = config.AlphaAt(4);
+            double epsilon = config.EpsilonAt(4);
+
+            // Assert
+            Assert.AreEqual(0.05, alpha);
+            Assert.AreEqual(0.0, epsilon);
+        }
+
+        // L21: With 7 games and the same values the last game has exactly the end values.
+        [TestMethod]
+        public void AlphaAtEpsilonAt_LastOfSevenGames_ReturnExactEnds()
+        {
+            // Arrange
+            var config = new ExperimentConfig(7, 0.1, 0.05, 0.1, 0.0, 1, 1, 100.0, 8);
+
+            // Act
+            double alpha = config.AlphaAt(7);
+            double epsilon = config.EpsilonAt(7);
+
+            // Assert
+            Assert.AreEqual(0.05, alpha);
+            Assert.AreEqual(0.0, epsilon);
+        }
+
+        // L21: Decreasing schedules (alpha 0.1 to 0.05, epsilon 0.1 to 0.0) of 4 and 7 games: every game k = 1 to Games
+        // stays within [0.05; 0.1] and [0.0; 0.1]; the first game has the start values, the last one the end values.
+        [TestMethod]
+        public void AlphaAtEpsilonAt_DecreasingFourAndSevenGames_StayWithinBounds()
+        {
+            // Arrange
+            var configs = new[]
+            {
+                new ExperimentConfig(4, 0.1, 0.05, 0.1, 0.0, 1, 1, 100.0, 8),
+                new ExperimentConfig(7, 0.1, 0.05, 0.1, 0.0, 1, 1, 100.0, 8),
+            };
+
+            foreach (ExperimentConfig config in configs)
+            {
+                // Act & Assert
+                AssertScheduleWithinBounds(config);
+                Assert.AreEqual(0.1, config.AlphaAt(1), "Games " + config.Games);
+                Assert.AreEqual(0.1, config.EpsilonAt(1), "Games " + config.Games);
+                Assert.AreEqual(0.05, config.AlphaAt(config.Games), "Games " + config.Games);
+                Assert.AreEqual(0.0, config.EpsilonAt(config.Games), "Games " + config.Games);
+            }
+        }
+
+        // L21: Increasing schedules (alpha 0.05 to 0.1, epsilon 0.0 to 1.0) of 4 and 7 games: every game k = 1 to Games
+        // stays within [0.05; 0.1] and [0.0; 1.0]; EpsilonAt(Games) is exactly 1.0 and AlphaAt(Games) exactly 0.1.
+        [TestMethod]
+        public void AlphaAtEpsilonAt_IncreasingFourAndSevenGames_StayWithinBounds()
+        {
+            // Arrange
+            var configs = new[]
+            {
+                new ExperimentConfig(4, 0.05, 0.1, 0.0, 1.0, 1, 1, 100.0, 8),
+                new ExperimentConfig(7, 0.05, 0.1, 0.0, 1.0, 1, 1, 100.0, 8),
+            };
+
+            foreach (ExperimentConfig config in configs)
+            {
+                // Act & Assert
+                AssertScheduleWithinBounds(config);
+                Assert.AreEqual(0.05, config.AlphaAt(1), "Games " + config.Games);
+                Assert.AreEqual(0.0, config.EpsilonAt(1), "Games " + config.Games);
+                Assert.AreEqual(0.1, config.AlphaAt(config.Games), "Games " + config.Games);
+                Assert.AreEqual(1.0, config.EpsilonAt(config.Games), "Games " + config.Games);
+            }
+        }
+
+        // Asserts that AlphaAt(k) and EpsilonAt(k) of every game k = 1 to Games lie between the start and end values.
+        private static void AssertScheduleWithinBounds(ExperimentConfig config)
+        {
+            double alphaMin = Math.Min(config.AlphaStart, config.AlphaEnd);
+            double alphaMax = Math.Max(config.AlphaStart, config.AlphaEnd);
+            double epsilonMin = Math.Min(config.EpsilonStart, config.EpsilonEnd);
+            double epsilonMax = Math.Max(config.EpsilonStart, config.EpsilonEnd);
+
+            for (int game = 1; game <= config.Games; game++)
+            {
+                double alpha = config.AlphaAt(game);
+                double epsilon = config.EpsilonAt(game);
+                Assert.IsTrue(alpha >= alphaMin && alpha <= alphaMax, "Games " + config.Games + ", alpha of game " + game + " is " + alpha.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+                Assert.IsTrue(epsilon >= epsilonMin && epsilon <= epsilonMax, "Games " + config.Games + ", epsilon of game " + game + " is " + epsilon.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+
         // Creates a configuration from Default values with the given changes.
         private static ExperimentConfig Create(
             int games = 50000,

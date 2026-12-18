@@ -1142,6 +1142,24 @@ namespace Reversi.Tests.AI
             }
         }
 
+        // L22: With 4 games and epsilon 0.1 to 0.0 the last game gets epsilon exactly 0.0: four TrainGame calls
+        // throw nothing and GamesPlayed is 4.
+        [TestMethod]
+        public void TrainGame_FourGamesEpsilonToZero_PlaysAllGames()
+        {
+            // Arrange
+            var trainer = new TdTrainer(new ExperimentConfig(4, 0.1, 0.05, 0.1, 0.0, 1, 1, 100.0, 8), new Random(8));
+
+            // Act
+            for (int game = 0; game < 4; game++)
+            {
+                trainer.TrainGame(CancellationToken.None);
+            }
+
+            // Assert
+            Assert.AreEqual(4, trainer.GamesPlayed);
+        }
+
         // Asserts that PlayGame with valid other arguments rejects alpha or epsilon with ArgumentOutOfRangeException.
         private static void AssertPlayGameOutOfRange(double alpha, double epsilon)
         {
