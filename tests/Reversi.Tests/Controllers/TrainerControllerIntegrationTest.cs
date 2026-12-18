@@ -137,8 +137,8 @@ namespace Reversi.Tests.Controllers
             }
         }
 
-        // K05: Pause from ShowProgress after the 2nd game (N = 1, 4 games): Paused, GamesPlayed 2, the registry holds
-        // the reference weights after 2 games; the cancelled control point 2 is not shown.
+        // K05: Pause from ShowProgress after the 2nd game (N = 1, 4 games): the pause takes effect after control point 2;
+        // Paused, GamesPlayed 2, the registry holds the reference weights after 2 games.
         [TestMethod]
         public void Pause_FromProgressAfterSecondGame_PausesWithTwoGames()
         {
@@ -160,13 +160,13 @@ namespace Reversi.Tests.Controllers
                 new[]
                 {
                     "ShowMode(Training)", "ShowProgress(0, 4)", "ShowLearningCurve()", "ShowProgress(1, 4)", "ShowLearningCurve(1)",
-                    "ShowProgress(2, 4)", "ShowProgress(2, 4)", "ShowMode(Paused)",
+                    "ShowProgress(2, 4)", "ShowLearningCurve(1, 2)", "ShowProgress(2, 4)", "ShowMode(Paused)",
                 },
                 view.Calls);
         }
 
         // K05: Resume after the pause finishes the run: Idle, the registry holds the reference weights after 4 games
-        // without a pause, and the curve has the points 1, 3 and 4 (the cancelled point 2 is not repeated).
+        // without a pause, and the curve has the points 1, 2, 3 and 4.
         [TestMethod]
         public void Resume_AfterPause_FinishesWithUninterruptedWeights()
         {
@@ -185,8 +185,8 @@ namespace Reversi.Tests.Controllers
             Assert.AreEqual(TrainerMode.Idle, controller.Mode);
             Assert.AreEqual(4, controller.GamesPlayed);
             Assert.AreEqual(ReferenceTrainer(config, 4).Weights, ModelRegistry.Instance.GetWeights());
-            CollectionAssert.AreEqual(new[] { 1, 3, 4 }, view.CurveGames);
-            Assert.AreEqual("ShowMode(Training)", view.Calls[8]);
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, view.CurveGames);
+            Assert.AreEqual("ShowMode(Training)", view.Calls[9]);
             Assert.AreEqual("ShowMode(Idle)", view.Calls[view.Calls.Count - 1]);
             Assert.AreEqual(0, view.Errors.Count);
         }
@@ -365,7 +365,7 @@ namespace Reversi.Tests.Controllers
             CollectionAssert.DoesNotContain(view.Calls, "ShowMode(Paused)");
         }
 
-        // K10: Greedy against Random, depth 1, 4 games, seed 31: Match during the games, ShowMatchProgress 1 to 4,
+        // K10: Greedy against Random, depth 1, 4 games, seed 31: Match during the games, ShowMatchProgress 0 to 4,
         // ShowMatchResult equal to the reference MatchRunner (Random generator seed + 2, openings seed), then Idle.
         [TestMethod]
         public void StartMatch_GreedyAgainstRandom_ShowsReferenceResult()
@@ -384,7 +384,7 @@ namespace Reversi.Tests.Controllers
             // Assert
             Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
             AssertMatchCalls(view, expected);
-            CollectionAssert.AreEqual(new[] { TrainerMode.Match, TrainerMode.Match, TrainerMode.Match, TrainerMode.Match }, view.ModesInMatchProgress);
+            CollectionAssert.AreEqual(new[] { TrainerMode.Match, TrainerMode.Match, TrainerMode.Match, TrainerMode.Match, TrainerMode.Match }, view.ModesInMatchProgress);
             Assert.AreEqual(TrainerMode.Idle, controller.Mode);
         }
 
@@ -481,7 +481,7 @@ namespace Reversi.Tests.Controllers
             Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
             Assert.AreEqual(TrainerMode.Idle, controller.Mode);
             CollectionAssert.AreEqual(
-                new[] { "ShowMode(Match)", "ShowMatchProgress(1, 4)", "ShowMatchProgress(2, 4)", "ShowMode(Idle)" },
+                new[] { "ShowMode(Match)", "ShowMatchProgress(0, 4)", "ShowMatchProgress(1, 4)", "ShowMatchProgress(2, 4)", "ShowMode(Idle)" },
                 view.Calls);
         }
 
@@ -504,7 +504,7 @@ namespace Reversi.Tests.Controllers
             Assert.AreEqual(1, view.Errors.Count);
             StringAssert.StartsWith(view.Errors[0], "InvalidOperationException: ");
             CollectionAssert.AreEqual(
-                new[] { "ShowMode(Match)", "ShowMatchProgress(1, 4)", "ShowMatchProgress(2, 4)", "ShowMode(Idle)", "ShowError(" + view.Errors[0] + ")" },
+                new[] { "ShowMode(Match)", "ShowMatchProgress(0, 4)", "ShowMatchProgress(1, 4)", "ShowMatchProgress(2, 4)", "ShowMode(Idle)", "ShowError(" + view.Errors[0] + ")" },
                 view.Calls);
         }
 
@@ -768,6 +768,240 @@ namespace Reversi.Tests.Controllers
             Assert.AreEqual(ReferenceTrainer(config, 6).Weights, ModelRegistry.Instance.GetWeights());
         }
 
+        // K15: Pause requested from the training generator inside games 3, 10 (the last game before control point 10) and 25,
+        // then Resume to the end: each run pauses after the game (and its control point), and finishes Idle with 40 games,
+        // the registry weights and the learning curve of the run without a pause.
+        [TestMethod]
+        public void Resume_AfterPauseInsideGame_EqualsRunWithoutPause()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(40, 10, 2, 11);
+            FakeTrainerView reference = RunWithoutPause(config);
+
+            foreach (int game in new[] { 3, 10, 25 })
+            {
+                ModelRegistry.Instance.Reset();
+                var random = new ActingRandom(config.Seed);
+                var view = new FakeTrainerView();
+                var controller = new TrainerController(view, new ReplayController(new FakeBoardView()), seed => random);
+                random.ActAtCall = CountTrainingCalls(config, game - 1) + 5;
+                random.Act = () => controller.Pause();
+
+                // Act
+                Assert.IsTrue(Start(controller, config).Wait(TimeSpan.FromSeconds(120)));
+                Assert.AreEqual(TrainerMode.Paused, controller.Mode, "Pause in game " + game);
+                Assert.AreEqual(game, controller.GamesPlayed, "Pause in game " + game);
+                Assert.IsTrue(controller.Resume().Wait(TimeSpan.FromSeconds(120)));
+
+                // Assert
+                AssertRunWithoutPause(config, reference, controller, view, "Pause in game " + game);
+            }
+        }
+
+        // K15: Pause after a delay of 0, 10, 50, 200 and 600 ms from the start (any moment: inside a game, in a control match
+        // or after the end), then Resume when paused: the result never depends on the moment of the pause.
+        [TestMethod]
+        public void Resume_AfterPauseAtAnyMoment_EqualsRunWithoutPause()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(40, 10, 2, 11);
+            FakeTrainerView reference = RunWithoutPause(config);
+
+            foreach (int delay in new[] { 0, 10, 50, 200, 600 })
+            {
+                ModelRegistry.Instance.Reset();
+                var view = new FakeTrainerView();
+                var controller = CreateController(view, new FakeBoardView());
+
+                // Act
+                Task task = Start(controller, config);
+                Thread.Sleep(delay);
+                controller.Pause();
+                Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
+                if (controller.Mode == TrainerMode.Paused)
+                {
+                    Assert.IsTrue(controller.Resume().Wait(TimeSpan.FromSeconds(120)));
+                }
+
+                // Assert
+                AssertRunWithoutPause(config, reference, controller, view, "Pause after " + delay + " ms");
+            }
+        }
+
+        // K16: Stop and at once Pause from ShowProgress after the 1st game (N = 1, 4 games): Idle, the last view call is
+        // ShowMode(Idle), ShowMode(Paused) never appears; Resume does nothing.
+        [TestMethod]
+        public void Pause_AfterStop_EndsIdle()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(4, 1, 1, 8);
+            var view = new FakeTrainerView();
+            var controller = CreateController(view, new FakeBoardView());
+            view.Trigger("ShowProgress(1, 4)", () =>
+            {
+                controller.Stop();
+                controller.Pause();
+            });
+
+            // Act
+            Task task = Start(controller, config);
+
+            // Assert
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
+            Assert.AreEqual(TrainerMode.Idle, controller.Mode);
+            Assert.AreEqual("ShowMode(Idle)", view.Calls[view.Calls.Count - 1]);
+            CollectionAssert.DoesNotContain(view.Calls, "ShowMode(Paused)");
+            Assert.IsTrue(controller.Resume().IsCompleted);
+            Assert.AreEqual(TrainerMode.Idle, controller.Mode);
+        }
+
+        // K16: Stop and at once Pause from the training generator on its 5th call in the 2nd game (inside a game):
+        // Idle with 1 game, the last view call is ShowMode(Idle), ShowMode(Paused) never appears.
+        [TestMethod]
+        public void Pause_AfterStopInsideGame_EndsIdle()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(4, 1, 1, 8);
+            var random = new ActingRandom(config.Seed);
+            var view = new FakeTrainerView();
+            var controller = new TrainerController(view, new ReplayController(new FakeBoardView()), seed => random);
+            random.ActAtCall = CountTrainingCalls(config, 1) + 5;
+            random.Act = () =>
+            {
+                controller.Stop();
+                controller.Pause();
+            };
+
+            // Act
+            Task task = Start(controller, config);
+
+            // Assert
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
+            Assert.AreEqual(TrainerMode.Idle, controller.Mode);
+            Assert.AreEqual(1, controller.GamesPlayed);
+            Assert.AreEqual("ShowMode(Idle)", view.Calls[view.Calls.Count - 1]);
+            CollectionAssert.DoesNotContain(view.Calls, "ShowMode(Paused)");
+        }
+
+        // K17: A match of 300 games (Greedy against Greedy, depth 1, seed 31): right after ShowMode(Match) comes
+        // ShowMatchProgress(0, 300); during the match ShowMatchProgress is called 100 times, every 3 games, the last one
+        // (300, 300); then ShowMatchResult and ShowMode(Idle).
+        [TestMethod]
+        public void StartMatch_ThreeHundredGames_ShowsProgressEveryThreeGames()
+        {
+            // Arrange
+            var view = new FakeTrainerView();
+            var controller = CreateController(view, new FakeBoardView());
+
+            // Act
+            Task task = controller.StartMatch(1, 1, 1, 300, 31);
+
+            // Assert
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
+            Assert.AreEqual("ShowMode(Match)", view.Calls[0]);
+            Assert.AreEqual("ShowMatchProgress(0, 300)", view.Calls[1]);
+            var expected = new List<string>();
+            for (int games = 3; games <= 300; games += 3)
+            {
+                expected.Add(string.Format(CultureInfo.InvariantCulture, "ShowMatchProgress({0}, 300)", games));
+            }
+
+            Assert.AreEqual(100, expected.Count);
+            CollectionAssert.AreEqual(expected, view.Calls.GetRange(2, view.Calls.Count - 4));
+            StringAssert.StartsWith(view.Calls[view.Calls.Count - 2], "ShowMatchResult(");
+            Assert.AreEqual("ShowMode(Idle)", view.Calls[view.Calls.Count - 1]);
+        }
+
+        // K18: A controller created under a SynchronizationContext that queues every Post: the short training
+        // (6 games, N = 3, control 2) ends without any view call; running the queue then calls the view in the order
+        // of the run without a context.
+        [TestMethod]
+        public void StartTraining_WithQueuedContext_CallsViewOnlyThroughContext()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(6, 3, 2, 5);
+            var view = new FakeTrainerView();
+            var context = new QueuedContext();
+            TrainerController controller = CreateUnderContext(context, view);
+
+            // Act
+            Assert.IsTrue(Start(controller, config).Wait(TimeSpan.FromSeconds(120)));
+            int callsBeforeQueue = view.Calls.Count;
+            int posted = context.Count;
+            context.RunAll();
+
+            // Assert
+            Assert.AreEqual(0, callsBeforeQueue);
+            Assert.AreEqual(8, posted);
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    "ShowMode(Training)", "ShowProgress(0, 6)", "ShowLearningCurve()", "ShowProgress(3, 6)", "ShowLearningCurve(3)",
+                    "ShowProgress(6, 6)", "ShowLearningCurve(3, 6)", "ShowMode(Idle)",
+                },
+                view.Calls);
+            Assert.AreEqual(TrainerMode.Idle, controller.Mode);
+        }
+
+        // K18: Close before the queue of the context runs: the posted calls do not reach the view.
+        [TestMethod]
+        public void Close_BeforeQueuedCallsRun_ViewGetsNoCalls()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(6, 3, 2, 5);
+            var view = new FakeTrainerView();
+            var context = new QueuedContext();
+            TrainerController controller = CreateUnderContext(context, view);
+            Assert.IsTrue(Start(controller, config).Wait(TimeSpan.FromSeconds(120)));
+
+            // Act
+            controller.Close();
+            int posted = context.Count;
+            context.RunAll();
+
+            // Assert
+            Assert.IsTrue(posted > 0);
+            Assert.AreEqual(0, view.Calls.Count);
+        }
+
+        // Runs the configuration without a pause and returns its view with the final learning curve.
+        private static FakeTrainerView RunWithoutPause(ExperimentConfig config)
+        {
+            var view = new FakeTrainerView();
+            var controller = CreateController(view, new FakeBoardView());
+            Assert.IsTrue(Start(controller, config).Wait(TimeSpan.FromSeconds(120)));
+            Assert.AreEqual(config.Games / config.ControlInterval, view.CurveGames.Length);
+            return view;
+        }
+
+        // Asserts Idle, all games, the registry weights of the reference trainer and the learning curve of the reference run.
+        private static void AssertRunWithoutPause(ExperimentConfig config, FakeTrainerView reference, TrainerController controller,
+            FakeTrainerView view, string message)
+        {
+            Assert.AreEqual(TrainerMode.Idle, controller.Mode, message);
+            Assert.AreEqual(config.Games, controller.GamesPlayed, message);
+            Assert.AreEqual(ReferenceTrainer(config, config.Games).Weights, ModelRegistry.Instance.GetWeights(), message);
+            CollectionAssert.AreEqual(reference.CurveGames, view.CurveGames, message);
+            CollectionAssert.AreEqual(reference.CurveRandom, view.CurveRandom, message);
+            CollectionAssert.AreEqual(reference.CurveGreedy, view.CurveGreedy, message);
+            Assert.AreEqual(0, view.Errors.Count, message);
+        }
+
+        // Creates a controller while the context is current, then restores the previous context.
+        private static TrainerController CreateUnderContext(SynchronizationContext context, FakeTrainerView view)
+        {
+            SynchronizationContext previous = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(context);
+            try
+            {
+                return CreateController(view, new FakeBoardView());
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(previous);
+            }
+        }
+
         // Config with alpha 0.1 to 0.05, epsilon 0.1 to 0.05, scale 100. Epsilon ends above 0: with the end 0 and 4 games
         // EpsilonAt(4) rounds to -1.4e-17, and the last game is rejected by PlayGame.
         private static ExperimentConfig CreateConfig(int games, int controlInterval, int controlGames, int seed)
@@ -869,8 +1103,8 @@ namespace Reversi.Tests.Controllers
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "ShowMode(Match)", "ShowMatchProgress(1, 4)", "ShowMatchProgress(2, 4)", "ShowMatchProgress(3, 4)",
-                    "ShowMatchProgress(4, 4)",
+                    "ShowMode(Match)", "ShowMatchProgress(0, 4)", "ShowMatchProgress(1, 4)", "ShowMatchProgress(2, 4)",
+                    "ShowMatchProgress(3, 4)", "ShowMatchProgress(4, 4)",
                     string.Format(CultureInfo.InvariantCulture, "ShowMatchResult({0}, {1}, {2})", expected.Wins, expected.Draws, expected.Losses),
                     "ShowMode(Idle)",
                 },
@@ -1054,6 +1288,50 @@ namespace Reversi.Tests.Controllers
                 if (Calls == ActAtCall)
                 {
                     Act();
+                }
+            }
+        }
+
+        // Synchronization context that keeps every Post in a queue until RunAll runs the queue in order.
+        private sealed class QueuedContext : SynchronizationContext
+        {
+            private readonly Queue<KeyValuePair<SendOrPostCallback, object>> queue = new Queue<KeyValuePair<SendOrPostCallback, object>>();
+
+            public int Count
+            {
+                get
+                {
+                    lock (queue)
+                    {
+                        return queue.Count;
+                    }
+                }
+            }
+
+            public override void Post(SendOrPostCallback d, object state)
+            {
+                lock (queue)
+                {
+                    queue.Enqueue(new KeyValuePair<SendOrPostCallback, object>(d, state));
+                }
+            }
+
+            public void RunAll()
+            {
+                while (true)
+                {
+                    KeyValuePair<SendOrPostCallback, object> item;
+                    lock (queue)
+                    {
+                        if (queue.Count == 0)
+                        {
+                            return;
+                        }
+
+                        item = queue.Dequeue();
+                    }
+
+                    item.Key(item.Value);
                 }
             }
         }

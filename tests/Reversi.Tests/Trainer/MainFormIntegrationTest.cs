@@ -108,7 +108,7 @@ namespace Reversi.Tests.Trainer
             }
         }
 
-        // F01: The training fields have the ranges, decimal places and default values of 3.3 item 3.
+        // F01: The training fields of the trainer form (specification §5.6) have these ranges, decimal places and defaults:
         [TestMethod]
         public void Constructor_NewForm_TrainingFieldsHaveDefaults()
         {
@@ -130,7 +130,7 @@ namespace Reversi.Tests.Trainer
             }
         }
 
-        // F01: The match fields have the ranges and default values of 3.3 item 3.
+        // F01: The match fields of the trainer form (specification §5.6) have these ranges and defaults: depth 1 to 6 (1),
         [TestMethod]
         public void Constructor_NewForm_MatchFieldsHaveDefaults()
         {
@@ -146,7 +146,7 @@ namespace Reversi.Tests.Trainer
             }
         }
 
-        // F01: The buttons, panels, progress bars and labels of 3.3 item 3 exist with their names, types and captions.
+        // F01: The buttons, panels, progress bars and labels of the trainer form (specification §5.6) exist with these names,
         [TestMethod]
         public void Constructor_NewForm_HasNamedControls()
         {
@@ -331,6 +331,24 @@ namespace Reversi.Tests.Trainer
 
                 // Assert
                 Assert.AreEqual("W 3 D 1 L 2 score 0.583", Find<Label>(form, "resultLabel").Text);
+            }
+        }
+
+        // F06: A new match clears the result of the previous one: ShowMatchResult(3, 1, 2, 3.5 / 6), then ShowMode(Match)
+        // leaves the result label empty.
+        [TestMethod]
+        public void ShowMode_MatchAfterResult_ClearsResult()
+        {
+            // Arrange
+            using (var form = new MainForm())
+            {
+                form.ShowMatchResult(3, 1, 2, 3.5 / 6);
+
+                // Act
+                form.ShowMode(TrainerMode.Match);
+
+                // Assert
+                Assert.AreEqual(string.Empty, Find<Label>(form, "resultLabel").Text);
             }
         }
 

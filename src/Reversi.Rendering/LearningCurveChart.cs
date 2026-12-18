@@ -82,6 +82,7 @@ namespace Reversi.Rendering
         /// then Random:
         /// a polyline of width 2 and a filled circle of radius 3 at every point. The last game number is the maximum
         /// of the x axis; with empty arrays it is 1 and only the background, the axes, the labels and the legend are drawn.
+        /// Nothing is drawn outside the bounds; the clip region and the smoothing mode of the graphics are restored.
         /// </summary>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         /// <exception cref="ArgumentException">The arrays differ in length; a game number is less than 1 or the numbers
@@ -94,8 +95,11 @@ namespace Reversi.Rendering
             int maxGame = games.Length == 0 ? 1 : games[games.Length - 1];
 
             SmoothingMode smoothing = graphics.SmoothingMode;
+            Region clip = graphics.Clip;
             try
             {
+                // Nothing is drawn outside the bounds, the legend at the least width included.
+                graphics.SetClip(bounds, CombineMode.Intersect);
                 graphics.SmoothingMode = SmoothingMode.None;
                 using (var background = new SolidBrush(BackgroundColor))
                 {
@@ -112,6 +116,8 @@ namespace Reversi.Rendering
             finally
             {
                 graphics.SmoothingMode = smoothing;
+                graphics.Clip = clip;
+                clip.Dispose();
             }
         }
 

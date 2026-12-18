@@ -11,6 +11,10 @@ namespace Reversi.Controllers
     /// Controller of the trainer: training with control matches, matches of chosen opponents, the weights file and
     /// the replay of the last games. Works with the view through <see cref="ITrainerView"/>; the availability of
     /// actions depends on <see cref="TrainerMode"/>. Training and matches run in a background task.
+    /// A pause takes effect between finished training games: after the game that is being played and, when that game
+    /// completes a control interval, after its control point; the cancellation token is cancelled only by
+    /// <see cref="Stop"/> and <see cref="Close"/>. During a match the progress is shown after every
+    /// max(1, games / 100)-th game and after the last one.
     /// </summary>
     public sealed class TrainerController
     {
@@ -39,6 +43,7 @@ namespace Reversi.Controllers
         private TrainerMode mode = TrainerMode.Idle;
         private int gamesPlayed;
         private bool pauseRequested;
+        private bool stopRequested;
         private TdTrainer trainer;
         private CancellationTokenSource cancellation;
         private Move?[] lastTrainingGame = new Move?[0];
@@ -185,36 +190,37 @@ namespace Reversi.Controllers
             }
 
             Publish(newTrainer);
-            CancellationToken token;
+            CancellationTokenSource source;
             lock (sync)
             {
                 trainer = newTrainer;
                 gamesPlayed = 0;
                 pauseRequested = false;
                 mode = TrainerMode.Training;
-                token = Renew();
+                source = Renew();
             }
 
             ShowMode(TrainerMode.Training);
             ShowProgress(0, config.Games);
             Notify(target => target.ShowLearningCurve(new int[0], new double[0], new double[0]));
-            return RunInBackground(() => Train(newTrainer, token));
+            return RunInBackground(() => Train(newTrainer, source.Token), source);
         }
 
         /// <summary>
-        /// Requests a pause of the training after the current game (Training only).
+        /// Requests a pause of the training (Training only): the game being played and, when it completes a control
+        /// interval, its control point are finished first; nothing is cancelled. After <see cref="Stop"/> of the running
+        /// training the request is ignored.
         /// </summary>
         public void Pause()
         {
             lock (sync)
             {
-                if (closed || !IsAvailable(mode, TrainerAction.Pause))
+                if (closed || stopRequested || !IsAvailable(mode, TrainerAction.Pause))
                 {
                     return;
                 }
 
                 pauseRequested = true;
-                cancellation.Cancel();
             }
         }
 
@@ -224,7 +230,7 @@ namespace Reversi.Controllers
         public Task Resume()
         {
             TdTrainer current;
-            CancellationToken token;
+            CancellationTokenSource source;
             lock (sync)
             {
                 if (closed || !IsAvailable(mode, TrainerAction.Resume))
@@ -235,15 +241,16 @@ namespace Reversi.Controllers
                 current = trainer;
                 pauseRequested = false;
                 mode = TrainerMode.Training;
-                token = Renew();
+                source = Renew();
             }
 
             ShowMode(TrainerMode.Training);
-            return RunInBackground(() => Train(current, token));
+            return RunInBackground(() => Train(current, source.Token), source);
         }
 
         /// <summary>
-        /// Stops the training or the match: a running operation is cancelled; a paused training is dropped at once.
+        /// Stops the training or the match: a running operation is cancelled and ends in Idle, a later
+        /// <see cref="Pause"/> of it is ignored; a paused training is dropped at once.
         /// </summary>
         public void Stop()
         {
@@ -257,7 +264,8 @@ namespace Reversi.Controllers
                 pauseRequested = false;
                 if (mode != TrainerMode.Paused)
                 {
-                    cancellation.Cancel();
+                    stopRequested = true;
+                    cancellation?.Cancel();
                     return;
                 }
 
@@ -270,8 +278,8 @@ namespace Reversi.Controllers
 
         /// <summary>
         /// Starts a match of the opponents with the given indexes of <see cref="Opponents"/> in the background.
-        /// Wrong arguments are shown as an error, and the mode does not change. The task completes when the match stops
-        /// and never fails.
+        /// Wrong arguments are shown as an error, and the mode does not change. Otherwise the view gets ShowMode(Match)
+        /// and ShowMatchProgress(0, games). The task completes when the match stops and never fails.
         /// </summary>
         public Task StartMatch(int first, int second, int depth, int games, int seed)
         {
@@ -291,15 +299,16 @@ namespace Reversi.Controllers
                 CreateOpponent(first, depth, unchecked(seed + 1)),
                 CreateOpponent(second, depth, unchecked(seed + 2)),
                 new Random(seed));
-            CancellationToken token;
+            CancellationTokenSource source;
             lock (sync)
             {
                 mode = TrainerMode.Match;
-                token = Renew();
+                source = Renew();
             }
 
             ShowMode(TrainerMode.Match);
-            return RunInBackground(() => PlayMatch(runner, games, token));
+            ShowMatchProgress(0, games);
+            return RunInBackground(() => PlayMatch(runner, games, source.Token), source);
         }
 
         /// <summary>
@@ -445,8 +454,9 @@ namespace Reversi.Controllers
         }
 
         // Runs the operation in a background task that never fails: the operation reports its own errors to the view,
-        // and a failure of the view while reporting has nowhere else to go.
-        private static Task RunInBackground(Action operation)
+        // and a failure of the view while reporting has nowhere else to go. When the operation ends, its cancellation
+        // source is released; Stop and Close no longer reach it.
+        private Task RunInBackground(Action operation, CancellationTokenSource source)
         {
             return Task.Run(() =>
             {
@@ -457,10 +467,29 @@ namespace Reversi.Controllers
                 catch (Exception)
                 {
                 }
+                finally
+                {
+                    Release(source);
+                }
             });
         }
 
-        // Training loop of the background task.
+        // Forgets the cancellation source if it is still the current one and disposes it.
+        private void Release(CancellationTokenSource source)
+        {
+            lock (sync)
+            {
+                if (cancellation == source)
+                {
+                    cancellation = null;
+                }
+            }
+
+            source.Dispose();
+        }
+
+        // Training loop of the background task: a requested pause is checked after each finished game and its control
+        // point, so the run after Resume equals the run without a pause.
         private void Train(TdTrainer current, CancellationToken token)
         {
             ExperimentConfig config = current.Config;
@@ -472,6 +501,12 @@ namespace Reversi.Controllers
                     if (current.GamesPlayed % config.ControlInterval == 0)
                     {
                         RunControlPoint(current.GamesPlayed, config, token);
+                    }
+
+                    if (current.GamesPlayed < config.Games && IsPauseRequested())
+                    {
+                        Interrupt(current);
+                        return;
                     }
                 }
 
@@ -487,13 +522,7 @@ namespace Reversi.Controllers
                     return;
                 }
 
-                Publish(current);
-                ShowProgress(current.GamesPlayed, config.Games);
-                TrainerMode? next = Finish(true);
-                if (next.HasValue)
-                {
-                    ShowMode(next.Value);
-                }
+                Interrupt(current);
             }
             catch (Exception ex)
             {
@@ -508,6 +537,27 @@ namespace Reversi.Controllers
                     ShowMode(TrainerMode.Idle);
                     ShowError(ex);
                 }
+            }
+        }
+
+        // Ends the training before its last game: publishes the model and the progress, then switches to Paused
+        // when a pause was requested, otherwise to Idle.
+        private void Interrupt(TdTrainer current)
+        {
+            Publish(current);
+            ShowProgress(current.GamesPlayed, current.Config.Games);
+            TrainerMode? next = Finish(true);
+            if (next.HasValue)
+            {
+                ShowMode(next.Value);
+            }
+        }
+
+        private bool IsPauseRequested()
+        {
+            lock (sync)
+            {
+                return pauseRequested;
             }
         }
 
@@ -580,10 +630,19 @@ namespace Reversi.Controllers
             Notify(target => target.ShowLearningCurve(curve, randomScores, greedyScores));
         }
 
-        // Match of the background task.
+        // Match of the background task; the progress is shown after every step-th game and after the last one,
+        // step = max(1, games / 100), so the view gets at most about 100 updates.
         private void PlayMatch(MatchRunner runner, int games, CancellationToken token)
         {
-            runner.GameCompleted += (sender, e) => ShowMatchProgress(runner.GamesPlayed, games);
+            int step = Math.Max(1, games / 100);
+            runner.GameCompleted += (sender, e) =>
+            {
+                int played = runner.GamesPlayed;
+                if (played % step == 0 || played == games)
+                {
+                    ShowMatchProgress(played, games);
+                }
+            };
             Exception error = null;
             try
             {
@@ -631,11 +690,13 @@ namespace Reversi.Controllers
             }
         }
 
-        // Replaces the cancellation source; called under the lock.
-        private CancellationToken Renew()
+        // Makes a new cancellation source current for a starting operation and clears the stop request; called under
+        // the lock. The previous source is released by the end of its own operation.
+        private CancellationTokenSource Renew()
         {
+            stopRequested = false;
             cancellation = new CancellationTokenSource();
-            return cancellation.Token;
+            return cancellation;
         }
 
         private void ShowMode(TrainerMode value)

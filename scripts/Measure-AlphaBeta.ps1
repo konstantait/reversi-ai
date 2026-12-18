@@ -119,7 +119,8 @@ try {
     $black = [Reversi.Core.PlayerColor]::Black
     $parameters = '-Seed ' + $Seed.ToString($culture) + ' -Repeats ' + $Repeats.ToString($culture)
     if ($WeightsPath) {
-        $parameters += ' -WeightsPath ' + $WeightsPath
+        # Only the file name: the folder of the weights is not part of the report.
+        $parameters += ' -WeightsPath ' + [IO.Path]::GetFileName($WeightsPath)
     }
     Write-Output ('Alpha-beta timing: ' + $parameters)
 
@@ -218,7 +219,7 @@ try {
             $replaced + ' games replaced (alphabeta-positions.txt).'),
         ('- Each position and depth: one warm-up call of ChooseMove, then ' + $Repeats + ' timed calls; the time of the position ' +
             'is the median of the timed calls (alphabeta-timing.csv, move - the chosen move).'),
-        '- Each depth: mean, median and maximum of the position times, ms.',
+        '- Each depth: mean, median and maximum of the position times as written to alphabeta-timing.csv (0.1 ms), ms.',
         ('- Cancellation: the largest allowed depth of the series (AlphaBetaPlayer ' + $heuristicCancelDepth + ', LearnedPlayer ' +
             $learnedCancelDepth + ') on the positions before move ' + $cancelMoveNumber + ', CancelAfter(' +
             $cancelDelayMilliseconds + '); latency - from the cancellation callback to OperationCanceledException in the script ' +
@@ -246,7 +247,8 @@ try {
                     $watch.Stop()
                     $repeatTimes.Add($watch.Elapsed.TotalMilliseconds)
                 }
-                $median = Get-Median $repeatTimes.ToArray()
+                # The summary is computed from the values as written to the CSV (0.1 ms).
+                $median = [double]::Parse((Format-Number (Get-Median $repeatTimes.ToArray()) '0.0'), $culture)
                 $times.Add($median)
                 $timingRows += $item.Name + ',' + $depth + ',' + $position.Number + ',' + $move.ToString() + ',' + (Format-Number $median '0.0')
             }

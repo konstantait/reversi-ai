@@ -44,7 +44,8 @@ namespace Reversi.Trainer
         }
 
         /// <summary>
-        /// Enables the buttons available in the mode; the fields are enabled only in Idle.
+        /// Enables the buttons available in the mode; the fields are enabled only in Idle. A new match (Match)
+        /// clears the result of the previous one.
         /// </summary>
         public void ShowMode(TrainerMode mode)
         {
@@ -67,6 +68,11 @@ namespace Reversi.Trainer
             })
             {
                 input.Enabled = idle;
+            }
+
+            if (mode == TrainerMode.Match)
+            {
+                resultLabel.Text = string.Empty;
             }
         }
 

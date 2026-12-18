@@ -5,8 +5,8 @@ Runs the pilot training on the default configuration, measures its time and eval
 .DESCRIPTION
 Loads the Release assemblies (run Build.ps1 -Configuration Release first) and writes to OutputDirectory:
 pilot-weights.txt, pilot-progress.csv, pilot-curve.csv, pilot-curve.png and pilot-training.md.
-Training: TdTrainer on ExperimentConfig.Default with only Games replaced, new Random(Seed); one stopwatch that pauses
-during the control matches measures the training time.
+Training: TdTrainer on ExperimentConfig.Default with Games, ControlInterval and ControlGames taken from the parameters,
+new Random(Seed); one stopwatch that pauses during the control matches measures the training time.
 Control: every ControlInterval games and after the last game, LearnedPlayer of depth 1 on the current weights plays
 ControlGames games against RandomPlayer and against GreedyPlayer (openings new Random(Seed + 1), Random player
 new Random(Seed + 2), new generators at every point), as the control points of the trainer.
@@ -151,7 +151,7 @@ try {
 
     $default = [Reversi.AI.ExperimentConfig]::Default
     $config = [Reversi.AI.ExperimentConfig]::new($Games, $default.AlphaStart, $default.AlphaEnd, $default.EpsilonStart,
-        $default.EpsilonEnd, $default.ControlInterval, $default.ControlGames, $default.HeuristicScale, $default.Seed)
+        $default.EpsilonEnd, $ControlInterval, $ControlGames, $default.HeuristicScale, $default.Seed)
     $parameters = '-Games ' + $Games + ' -ControlInterval ' + $ControlInterval + ' -ControlGames ' + $ControlGames +
         ' -EvaluationGames ' + $EvaluationGames
     Write-Output ('Pilot training: ' + $parameters)
@@ -248,15 +248,22 @@ try {
         '',
         '## Configuration',
         '',
-        ('- Training: ' + $config.ToString() + ' (ExperimentConfig.Default with games replaced), TdTrainer with new Random(' + $config.Seed + ').'),
+        ('- Training: ' + $config.ToString() + ' (ExperimentConfig.Default with games, interval and control from the parameters), ' +
+            'TdTrainer with new Random(' + $config.Seed + ').'),
         ('- Control: every ' + $ControlInterval + ' games and after the last one; LearnedPlayer of depth ' + $controlDepth + ' plays ' +
             $ControlGames + ' games against RandomPlayer and against GreedyPlayer; openings new Random(' + $controlOpeningsSeed +
             '), Random player new Random(' + $controlRandomSeed + ').'),
         ('- Final evaluation: ' + $EvaluationGames + ' games against each opponent; openings new Random(' + $evaluationOpeningsSeed +
             '), Random player new Random(' + $evaluationRandomSeed + '); the zero model has all weights 0.'),
-        '- Score: (W + D/2) / N of LearnedPlayer.',
+        '- Score: (W + D/2) / N of LearnedPlayer.')
+    if ($Games % $ControlInterval -ne 0) {
+        $markdown += '- A control point is also taken after the last game when Games is not a multiple of ControlInterval.'
+    }
+    $markdown += @(
         '',
         '## Training time',
+        '',
+        'Training time excludes the control matches.',
         '',
         '| Measure | Value |',
         '| --- | --- |',

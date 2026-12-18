@@ -197,6 +197,66 @@ namespace Reversi.Tests.Rendering
             }
         }
 
+        // D10: A curve of one point (game 7, Random 0.25, Greedy 0.75): the marker of each series has its colour
+        // at Map of the point, which lies on the right edge of the plot area.
+        [TestMethod]
+        public void Draw_OnePoint_DrawsMarkersOfBothSeries()
+        {
+            // Arrange
+            var bounds = new Rectangle(0, 0, 400, 250);
+            Rectangle plot = LearningCurveChart.GetPlotArea(bounds);
+            Point random = LearningCurveChart.Map(plot, 7, 7, 0.25);
+            Point greedy = LearningCurveChart.Map(plot, 7, 7, 0.75);
+
+            using (var bitmap = new Bitmap(400, 250))
+            {
+                // Act
+                DrawChart(bitmap, bounds, new[] { 7 }, new[] { 0.25 }, new[] { 0.75 });
+
+                // Assert
+                Assert.AreEqual(plot.Right, random.X);
+                AssertPixel(LearningCurveChart.RandomColor, bitmap, random, "Random point");
+                AssertPixel(LearningCurveChart.GreedyColor, bitmap, greedy, "Greedy point");
+            }
+        }
+
+        // D11: Draw into a 200 x 100 bitmap filled with magenta, bounds (100, 10, 60, 65) - the least size: every pixel
+        // outside the bounds stays magenta, the legend included.
+        [TestMethod]
+        public void Draw_LeastBoundsInsideBitmap_LeavesPixelsOutsideBoundsUnchanged()
+        {
+            // Arrange
+            var bounds = new Rectangle(100, 10, 60, 65);
+            int marker = Color.Magenta.ToArgb();
+
+            using (var bitmap = new Bitmap(200, 100))
+            {
+                using (Graphics graphics = Graphics.FromImage(bitmap))
+                {
+                    graphics.Clear(Color.Magenta);
+                }
+
+                // Act
+                DrawChart(bitmap, bounds, ThreeGames, ThreeRandomScores, ThreeGreedyScores);
+
+                // Assert
+                int changed = 0;
+                for (int x = 0; x < bitmap.Width; x++)
+                {
+                    for (int y = 0; y < bitmap.Height; y++)
+                    {
+                        if (!bounds.Contains(x, y) && bitmap.GetPixel(x, y).ToArgb() != marker)
+                        {
+                            changed++;
+                        }
+                    }
+                }
+
+                Assert.AreEqual(0, changed, "Pixels changed outside the bounds");
+                Assert.AreNotEqual(marker, bitmap.GetPixel(bounds.Left, bounds.Top).ToArgb(), "The background fills the bounds");
+            }
+        }
+
         // D07: An empty curve is drawn without an exception: axes, background in the middle of the area.
         [TestMethod]
         public void Draw_EmptyCurve_DrawsAxesAndBackground()
