@@ -16,7 +16,7 @@ namespace Reversi.Trainer
     {
         private const int MinBoardSide = 8;
         private const int MinChartWidth = 60;
-        private const int MinChartHeight = 45;
+        private const int MinChartHeight = 65;
 
         private readonly ReplayController replay;
         private readonly TrainerController controller;

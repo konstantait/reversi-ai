@@ -79,7 +79,7 @@ namespace Reversi.Tests.Controllers
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "ShowMode(Training)", "ShowProgress(3, 6)", "ShowLearningCurve(3)",
+                    "ShowMode(Training)", "ShowProgress(0, 6)", "ShowLearningCurve()", "ShowProgress(3, 6)", "ShowLearningCurve(3)",
                     "ShowProgress(6, 6)", "ShowLearningCurve(3, 6)", "ShowMode(Idle)",
                 },
                 view.Calls);
@@ -159,7 +159,7 @@ namespace Reversi.Tests.Controllers
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "ShowMode(Training)", "ShowProgress(1, 4)", "ShowLearningCurve(1)",
+                    "ShowMode(Training)", "ShowProgress(0, 4)", "ShowLearningCurve()", "ShowProgress(1, 4)", "ShowLearningCurve(1)",
                     "ShowProgress(2, 4)", "ShowProgress(2, 4)", "ShowMode(Paused)",
                 },
                 view.Calls);
@@ -186,7 +186,7 @@ namespace Reversi.Tests.Controllers
             Assert.AreEqual(4, controller.GamesPlayed);
             Assert.AreEqual(ReferenceTrainer(config, 4).Weights, ModelRegistry.Instance.GetWeights());
             CollectionAssert.AreEqual(new[] { 1, 3, 4 }, view.CurveGames);
-            Assert.AreEqual("ShowMode(Training)", view.Calls[6]);
+            Assert.AreEqual("ShowMode(Training)", view.Calls[8]);
             Assert.AreEqual("ShowMode(Idle)", view.Calls[view.Calls.Count - 1]);
             Assert.AreEqual(0, view.Errors.Count);
         }
@@ -212,7 +212,7 @@ namespace Reversi.Tests.Controllers
             CollectionAssert.AreEqual(
                 new[]
                 {
-                    "ShowMode(Training)", "ShowProgress(1, 4)", "ShowLearningCurve(1)",
+                    "ShowMode(Training)", "ShowProgress(0, 4)", "ShowLearningCurve()", "ShowProgress(1, 4)", "ShowLearningCurve(1)",
                     "ShowProgress(2, 4)", "ShowProgress(2, 4)", "ShowMode(Idle)",
                 },
                 view.Calls);
@@ -596,7 +596,7 @@ namespace Reversi.Tests.Controllers
 
             // Assert
             Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
-            CollectionAssert.AreEqual(new[] { "ShowMode(Training)", "ShowProgress(1, 4)" }, view.Calls);
+            CollectionAssert.AreEqual(new[] { "ShowMode(Training)", "ShowProgress(0, 4)", "ShowLearningCurve()", "ShowProgress(1, 4)" }, view.Calls);
             Assert.AreEqual(TrainerMode.Idle, controller.Mode);
         }
 
@@ -709,6 +709,63 @@ namespace Reversi.Tests.Controllers
             // Assert
             Assert.AreEqual(1, replay.PositionCount);
             AssertSingleInitialPosition(boardView, 1);
+        }
+
+        // K14: A new StartTraining after a finished run with a curve of two points (3 and 6) resets the view at once:
+        // right after ShowMode(Training) come ShowProgress(0, 6) and an empty curve (three empty arrays), then the
+        // second run repeats the calls of the first.
+        [TestMethod]
+        public void StartTraining_AfterFinishedRun_ShowsZeroProgressAndEmptyCurve()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(6, 3, 2, 5);
+            var view = new FakeTrainerView();
+            var controller = CreateController(view, new FakeBoardView());
+            Assert.IsTrue(Start(controller, config).Wait(TimeSpan.FromSeconds(120)));
+            CollectionAssert.AreEqual(new[] { 3, 6 }, view.CurveGames);
+            int calls = view.Calls.Count;
+            int[] emptyLengths = null;
+            view.Trigger("ShowLearningCurve()", () => emptyLengths = new[] { view.CurveGames.Length, view.CurveRandom.Length, view.CurveGreedy.Length });
+
+            // Act
+            Task task = Start(controller, config);
+
+            // Assert
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    "ShowMode(Training)", "ShowProgress(0, 6)", "ShowLearningCurve()", "ShowProgress(3, 6)", "ShowLearningCurve(3)",
+                    "ShowProgress(6, 6)", "ShowLearningCurve(3, 6)", "ShowMode(Idle)",
+                },
+                view.Calls.GetRange(calls, view.Calls.Count - calls));
+            CollectionAssert.AreEqual(new[] { 0, 0, 0 }, emptyLengths);
+            CollectionAssert.AreEqual(new[] { 3, 6 }, view.CurveGames);
+            Assert.AreEqual(0, view.Errors.Count);
+        }
+
+        // K14: A rejected configuration after a finished run does not reset the view: only ShowError, no ShowProgress(0, N),
+        // no empty curve; the mode and the published weights stay.
+        [TestMethod]
+        public void StartTraining_RejectedAfterFinishedRun_DoesNotResetView()
+        {
+            // Arrange
+            ExperimentConfig config = CreateConfig(6, 3, 2, 5);
+            var view = new FakeTrainerView();
+            var controller = CreateController(view, new FakeBoardView());
+            Assert.IsTrue(Start(controller, config).Wait(TimeSpan.FromSeconds(120)));
+            int calls = view.Calls.Count;
+
+            // Act
+            Task task = controller.StartTraining(0, 0.1, 0.05, 0.1, 0.05, 3, 2, 100.0, 5);
+
+            // Assert
+            Assert.IsTrue(task.Wait(TimeSpan.FromSeconds(120)));
+            Assert.AreEqual(calls + 1, view.Calls.Count);
+            StringAssert.StartsWith(view.Calls[calls], "ShowError(ArgumentOutOfRangeException: ");
+            CollectionAssert.AreEqual(new[] { 3, 6 }, view.CurveGames);
+            Assert.AreEqual(TrainerMode.Idle, controller.Mode);
+            Assert.AreEqual(ReferenceTrainer(config, 6).Weights, ModelRegistry.Instance.GetWeights());
         }
 
         // Config with alpha 0.1 to 0.05, epsilon 0.1 to 0.05, scale 100. Epsilon ends above 0: with the end 0 and 4 games

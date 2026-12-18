@@ -14,7 +14,7 @@ namespace Reversi.Tests.Rendering
 
         private static readonly double[] ThreeGreedyScores = { 0.1, 0.3, 0.4 };
 
-        // D05: GetPlotArea of (0, 0, 400, 250) leaves margins left 40, top 10, right 10, bottom 25.
+        // D05: GetPlotArea of (0, 0, 400, 250) leaves margins left 40, top 30, right 10, bottom 25.
         [TestMethod]
         public void GetPlotArea_Bounds400x250_ReturnsMarginedArea()
         {
@@ -25,7 +25,7 @@ namespace Reversi.Tests.Rendering
             Rectangle plot = LearningCurveChart.GetPlotArea(bounds);
 
             // Assert
-            Assert.AreEqual(new Rectangle(40, 10, 350, 215), plot);
+            Assert.AreEqual(new Rectangle(40, 30, 350, 195), plot);
         }
 
         // D05: GetPlotArea of offset bounds (5, 6, 400, 250) moves the area by the offset.
@@ -39,24 +39,24 @@ namespace Reversi.Tests.Rendering
             Rectangle plot = LearningCurveChart.GetPlotArea(bounds);
 
             // Assert
-            Assert.AreEqual(new Rectangle(45, 16, 350, 215), plot);
+            Assert.AreEqual(new Rectangle(45, 36, 350, 195), plot);
         }
 
-        // D05: The least bounds 60 x 45 give an area 10 x 10.
+        // D05: The least bounds 60 x 65 give an area 10 x 10.
         [TestMethod]
         public void GetPlotArea_LeastBounds_ReturnsTenByTen()
         {
             // Arrange
-            var bounds = new Rectangle(0, 0, 60, 45);
+            var bounds = new Rectangle(0, 0, 60, 65);
 
             // Act
             Rectangle plot = LearningCurveChart.GetPlotArea(bounds);
 
             // Assert
-            Assert.AreEqual(new Rectangle(40, 10, 10, 10), plot);
+            Assert.AreEqual(new Rectangle(40, 30, 10, 10), plot);
         }
 
-        // D05: Width 59 and height 44 are rejected with ArgumentException.
+        // D05: Width 59 and height 64 are rejected with ArgumentException.
         [TestMethod]
         public void GetPlotArea_TooSmall_ThrowsArgumentException()
         {
@@ -64,7 +64,7 @@ namespace Reversi.Tests.Rendering
 
             // Act & Assert
             Assert.ThrowsException<ArgumentException>(() => LearningCurveChart.GetPlotArea(new Rectangle(0, 0, 59, 100)));
-            Assert.ThrowsException<ArgumentException>(() => LearningCurveChart.GetPlotArea(new Rectangle(0, 0, 100, 44)));
+            Assert.ThrowsException<ArgumentException>(() => LearningCurveChart.GetPlotArea(new Rectangle(0, 0, 100, 64)));
         }
 
         // D05: Map on the area (40, 10, 350, 215) with maxGame 30: game 0 is the left edge 40, game 30 the right edge 390,
@@ -216,6 +216,84 @@ namespace Reversi.Tests.Rendering
             }
         }
 
+        // D09: A curve of three points with scores 0.95 to 1 in 400 x 250: inside the plot area, without the axes
+        // and without the pixels within 4 of the series and markers, every pixel is BackgroundColor.
+        [TestMethod]
+        public void Draw_ScoresNearOne_PlotAreaHoldsOnlySeries()
+        {
+            // Arrange
+            var bounds = new Rectangle(0, 0, 400, 250);
+            Rectangle plot = LearningCurveChart.GetPlotArea(bounds);
+            int[] games = { 10, 20, 30 };
+            double[] randomScores = { 0.95, 0.98, 1.0 };
+            double[] greedyScores = { 0.96, 0.99, 0.97 };
+            Point[] randomPoints = MapAll(plot, games, randomScores);
+            Point[] greedyPoints = MapAll(plot, games, greedyScores);
+
+            using (var bitmap = new Bitmap(400, 250))
+            {
+                // Act
+                DrawChart(bitmap, bounds, games, randomScores, greedyScores);
+
+                // Assert
+                int background = LearningCurveChart.BackgroundColor.ToArgb();
+                for (int x = plot.Left + 1; x < plot.Right; x++)
+                {
+                    for (int y = plot.Top; y < plot.Bottom; y++)
+                    {
+                        if (IsNearSeries(x, y, randomPoints) || IsNearSeries(x, y, greedyPoints))
+                        {
+                            continue;
+                        }
+
+                        Assert.AreEqual(background, bitmap.GetPixel(x, y).ToArgb(), "Plot area at (" + x + ", " + y + ")");
+                    }
+                }
+            }
+        }
+
+        // D09: The legend is drawn in the strip above the plot area: away from the markers the strip holds pixels
+        // of RandomColor and of GreedyColor.
+        [TestMethod]
+        public void Draw_ScoresNearOne_LegendAbovePlotArea()
+        {
+            // Arrange
+            var bounds = new Rectangle(0, 0, 400, 250);
+            Rectangle plot = LearningCurveChart.GetPlotArea(bounds);
+            int[] games = { 10, 20, 30 };
+            double[] randomScores = { 0.95, 0.98, 1.0 };
+            double[] greedyScores = { 0.96, 0.99, 0.97 };
+            Point[] randomPoints = MapAll(plot, games, randomScores);
+            Point[] greedyPoints = MapAll(plot, games, greedyScores);
+
+            using (var bitmap = new Bitmap(400, 250))
+            {
+                // Act
+                DrawChart(bitmap, bounds, games, randomScores, greedyScores);
+
+                // Assert
+                bool random = false;
+                bool greedy = false;
+                for (int x = bounds.Left; x < bounds.Right; x++)
+                {
+                    for (int y = bounds.Top; y < plot.Top; y++)
+                    {
+                        if (IsNearSeries(x, y, randomPoints) || IsNearSeries(x, y, greedyPoints))
+                        {
+                            continue;
+                        }
+
+                        int color = bitmap.GetPixel(x, y).ToArgb();
+                        random |= color == LearningCurveChart.RandomColor.ToArgb();
+                        greedy |= color == LearningCurveChart.GreedyColor.ToArgb();
+                    }
+                }
+
+                Assert.IsTrue(random, "RandomColor in the legend strip");
+                Assert.IsTrue(greedy, "GreedyColor in the legend strip");
+            }
+        }
+
         // D08: A null graphics is rejected with ArgumentNullException.
         [TestMethod]
         public void Draw_NullGraphics_ThrowsArgumentNullException()
@@ -278,7 +356,7 @@ namespace Reversi.Tests.Rendering
             }
         }
 
-        // D08: Bounds 59 x 45 and 60 x 44 are rejected with ArgumentException.
+        // D08: Bounds 59 x 65 and 60 x 64 are rejected with ArgumentException.
         [TestMethod]
         public void Draw_TooSmallBounds_ThrowsArgumentException()
         {
@@ -288,9 +366,9 @@ namespace Reversi.Tests.Rendering
             {
                 // Act & Assert
                 Assert.ThrowsException<ArgumentException>(
-                    () => LearningCurveChart.Draw(graphics, new Rectangle(0, 0, 59, 45), ThreeGames, ThreeRandomScores, ThreeGreedyScores));
+                    () => LearningCurveChart.Draw(graphics, new Rectangle(0, 0, 59, 65), ThreeGames, ThreeRandomScores, ThreeGreedyScores));
                 Assert.ThrowsException<ArgumentException>(
-                    () => LearningCurveChart.Draw(graphics, new Rectangle(0, 0, 60, 44), ThreeGames, ThreeRandomScores, ThreeGreedyScores));
+                    () => LearningCurveChart.Draw(graphics, new Rectangle(0, 0, 60, 64), ThreeGames, ThreeRandomScores, ThreeGreedyScores));
             }
         }
 
@@ -301,6 +379,41 @@ namespace Reversi.Tests.Rendering
             {
                 LearningCurveChart.Draw(graphics, bounds, games, randomScores, greedyScores);
             }
+        }
+
+        // Maps every point of a series on the plot area; the last game is the maximum.
+        private static Point[] MapAll(Rectangle plot, int[] games, double[] scores)
+        {
+            var points = new Point[games.Length];
+            for (int index = 0; index < games.Length; index++)
+            {
+                points[index] = LearningCurveChart.Map(plot, games[games.Length - 1], games[index], scores[index]);
+            }
+
+            return points;
+        }
+
+        // True when the pixel lies within 4 of a marker centre or of a segment of the series.
+        private static bool IsNearSeries(int x, int y, Point[] points)
+        {
+            const double Radius = 4.0;
+            for (int index = 0; index < points.Length; index++)
+            {
+                Point start = points[index];
+                Point end = index + 1 < points.Length ? points[index + 1] : start;
+                double dx = end.X - start.X;
+                double dy = end.Y - start.Y;
+                double length = dx * dx + dy * dy;
+                double t = length == 0.0 ? 0.0 : Math.Max(0.0, Math.Min(1.0, ((x - start.X) * dx + (y - start.Y) * dy) / length));
+                double distanceX = x - (start.X + t * dx);
+                double distanceY = y - (start.Y + t * dy);
+                if (distanceX * distanceX + distanceY * distanceY <= Radius * Radius)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // Asserts that Draw into a 400 x 250 bitmap throws exactly the given exception.

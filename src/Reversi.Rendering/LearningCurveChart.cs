@@ -31,7 +31,7 @@ namespace Reversi.Rendering
         public static readonly Color GreedyColor = Color.Red;
 
         private const int LeftMargin = 40;
-        private const int TopMargin = 10;
+        private const int TopMargin = 30;
         private const int RightMargin = 10;
         private const int BottomMargin = 25;
         private const int MinWidth = LeftMargin + RightMargin + 10;
@@ -39,18 +39,21 @@ namespace Reversi.Rendering
         private const float SeriesWidth = 2f;
         private const int MarkerRadius = 3;
         private const float FontSize = 8f;
+        private const int SwatchLength = 14;
+        private const int SwatchGap = 4;
+        private const int EntryGap = 10;
 
         private static readonly double[] ScoreLabels = { 0.0, 0.5, 1.0 };
 
         /// <summary>
-        /// Returns the plot area: the bounds without margins left 40, top 10, right 10 and bottom 25.
+        /// Returns the plot area: the bounds without margins left 40, top 30 (the strip of the legend), right 10 and bottom 25.
         /// </summary>
-        /// <exception cref="ArgumentException">The width of the bounds is less than 60 or the height less than 45.</exception>
+        /// <exception cref="ArgumentException">The width of the bounds is less than 60 or the height less than 65.</exception>
         public static Rectangle GetPlotArea(Rectangle bounds)
         {
             if (bounds.Width < MinWidth || bounds.Height < MinHeight)
             {
-                throw new ArgumentException("The bounds must be at least 60 wide and 45 high.", nameof(bounds));
+                throw new ArgumentException("The bounds must be at least 60 wide and 65 high.", nameof(bounds));
             }
 
             return new Rectangle(
@@ -74,13 +77,15 @@ namespace Reversi.Rendering
         }
 
         /// <summary>
-        /// Draws the background, the left and bottom axes with labels, the legend and the series Greedy, then Random:
+        /// Draws the background, the left and bottom axes with labels, the legend in one line in the strip above the plot area
+        /// (right-aligned to the area: "Random", then "Greedy", each with a short line in its colour), and the series Greedy,
+        /// then Random:
         /// a polyline of width 2 and a filled circle of radius 3 at every point. The last game number is the maximum
         /// of the x axis; with empty arrays it is 1 and only the background, the axes, the labels and the legend are drawn.
         /// </summary>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         /// <exception cref="ArgumentException">The arrays differ in length; a game number is less than 1 or the numbers
-        /// do not strictly increase; the bounds are less than 60 x 45.</exception>
+        /// do not strictly increase; the bounds are less than 60 x 65.</exception>
         /// <exception cref="ArgumentOutOfRangeException">A score is outside 0 to 1 or NaN.</exception>
         public static void Draw(Graphics graphics, Rectangle bounds, int[] games, double[] randomScores, double[] greedyScores)
         {
@@ -98,7 +103,7 @@ namespace Reversi.Rendering
                 }
 
                 DrawAxes(graphics, bounds, plot, maxGame);
-                DrawLegend(graphics, plot);
+                DrawLegend(graphics, bounds, plot);
 
                 graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 DrawSeries(graphics, plot, maxGame, games, greedyScores, GreedyColor);
@@ -187,17 +192,36 @@ namespace Reversi.Rendering
             }
         }
 
-        private static void DrawLegend(Graphics graphics, Rectangle plot)
+        private static void DrawLegend(Graphics graphics, Rectangle bounds, Rectangle plot)
         {
             using (var font = new Font(FontFamily.GenericSansSerif, FontSize))
-            using (var random = new SolidBrush(RandomColor))
-            using (var greedy = new SolidBrush(GreedyColor))
-            using (var format = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Near })
+            using (var format = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center })
             {
+                float middle = (bounds.Top + plot.Top) / 2f;
                 float lineHeight = font.GetHeight(graphics);
-                graphics.DrawString("Random", font, random, new RectangleF(plot.Left, plot.Top + 2, plot.Width - 4, lineHeight), format);
-                graphics.DrawString("Greedy", font, greedy, new RectangleF(plot.Left, plot.Top + 2 + lineHeight, plot.Width - 4, lineHeight), format);
+                float right = plot.Right;
+                right = DrawLegendEntry(graphics, font, format, "Greedy", GreedyColor, right, middle, lineHeight) - EntryGap;
+                DrawLegendEntry(graphics, font, format, "Random", RandomColor, right, middle, lineHeight);
             }
+        }
+
+        // Draws a short line and the name in the colour, ending at the right edge; returns the left edge of the entry.
+        private static float DrawLegendEntry(
+            Graphics graphics, Font font, StringFormat format, string name, Color color, float right, float middle, float lineHeight)
+        {
+            float textWidth = graphics.MeasureString(name, font, PointF.Empty, format).Width;
+            float textLeft = right - textWidth;
+            int lineRight = (int)Math.Floor(textLeft) - SwatchGap;
+            int lineLeft = lineRight - SwatchLength;
+            int lineY = (int)Math.Round(middle);
+            using (var pen = new Pen(color, SeriesWidth))
+            using (var brush = new SolidBrush(color))
+            {
+                graphics.DrawLine(pen, lineLeft, lineY, lineRight, lineY);
+                graphics.DrawString(name, font, brush, new RectangleF(textLeft, middle - lineHeight / 2f, textWidth, lineHeight), format);
+            }
+
+            return lineLeft;
         }
 
         private static void DrawSeries(Graphics graphics, Rectangle plot, int maxGame, int[] games, double[] scores, Color color)

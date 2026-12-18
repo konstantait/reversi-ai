@@ -151,7 +151,8 @@ namespace Reversi.Controllers
 
         /// <summary>
         /// Starts a new training from zero weights in the background. A wrong configuration is shown as an error,
-        /// and the mode does not change. The task completes when the training stops and never fails.
+        /// and the mode does not change. Otherwise the view gets ShowMode(Training), then ShowProgress(0, games) and
+        /// an empty learning curve. The task completes when the training stops and never fails.
         /// </summary>
         public Task StartTraining(int games, double alphaStart, double alphaEnd, double epsilonStart, double epsilonEnd,
             int controlInterval, int controlGames, double heuristicScale, int seed)
@@ -195,6 +196,8 @@ namespace Reversi.Controllers
             }
 
             ShowMode(TrainerMode.Training);
+            ShowProgress(0, config.Games);
+            Notify(target => target.ShowLearningCurve(new int[0], new double[0], new double[0]));
             return RunInBackground(() => Train(newTrainer, token));
         }
 
