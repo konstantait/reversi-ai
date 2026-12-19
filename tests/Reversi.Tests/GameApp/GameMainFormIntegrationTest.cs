@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -576,6 +577,108 @@ namespace Reversi.Tests.GameApp
             }
         }
 
+        // F16: A handler cancels the closing: the form stays open, and in the next game the computer makes its move.
+        [TestMethod]
+        public void Close_CancelledByHandler_GameGoesOn()
+        {
+            // Arrange
+            using (MainForm form = CreateHiddenForm())
+            {
+                form.FormClosing += (sender, e) => e.Cancel = true;
+
+                // Act
+                form.Close();
+                PressNewGame(form, PlayerColor.White, 0);
+
+                // Assert
+                Assert.IsFalse(form.IsDisposed);
+                Assert.IsTrue(form.Visible);
+                WaitForFirstMove(form);
+                AssertLabels(form, "Your move (White)", 4, 1, 2);
+            }
+        }
+
+        // F16: The closing is cancelled during the animation: the animation ends with the picture of the state.
+        [TestMethod]
+        public void Close_CancelledDuringAnimation_AnimationFinishes()
+        {
+            // Arrange
+            GameViewState state = new StateSource("c3").Play("d3")[0];
+
+            using (MainForm form = CreateHiddenForm())
+            {
+                form.FormClosing += (sender, e) => e.Cancel = true;
+                form.ShowState(state);
+
+                // Act
+                form.Close();
+
+                // Assert
+                Assert.IsFalse(form.IsDisposed);
+                Assert.AreEqual(BoardRenderer.WhiteDiscColor.ToArgb(), CentrePixel(form, Render(form), "d4"));
+                int[] expected = Expected(form, state);
+                PumpUntil(() => AreSame(expected, Render(form)), "The animation did not finish.");
+            }
+        }
+
+        // F17: A click of the left button in the centre of d3 makes this move. The form is closed at the end, because
+        // the computer is thinking.
+        [TestMethod]
+        public void BoardClick_LeftButtonOnValidMove_MakesMove()
+        {
+            // Arrange
+            using (MainForm form = CreateHiddenForm())
+            {
+                // Act
+                ClickBoard(form, MouseButtons.Left, CellCentre(form, "d3"));
+
+                // Assert
+                AssertLabels(form, "Computer (White) is thinking...", 4, 1, 2);
+                form.Close();
+            }
+        }
+
+        // F17: A click of the right button in the same point does nothing.
+        [TestMethod]
+        public void BoardClick_RightButton_DoesNothing()
+        {
+            // Arrange
+            using (MainForm form = CreateHiddenForm())
+            {
+                // Act
+                ClickBoard(form, MouseButtons.Right, CellCentre(form, "d3"));
+
+                // Assert
+                AssertLabels(form, "Your move (Black)", 2, 2, 1);
+                PumpFor(QuietTime);
+                AssertLabels(form, "Your move (Black)", 2, 2, 1);
+            }
+        }
+
+        // F17: The form is wider than usual, so there are fields to the left and to the right of the board: a click
+        // of the left button in the left one does nothing.
+        [TestMethod]
+        public void BoardClick_OutsideBoard_DoesNothing()
+        {
+            // Arrange
+            using (MainForm form = CreateHiddenForm())
+            {
+                form.Size += new Size(60, 0);
+                Rectangle bounds = Find<PictureBox>(form, "boardBox").ClientRectangle;
+                int field = BoardRenderer.GetCellBounds(bounds, 0, 0).X;
+                var point = new Point(field / 2, CellCentre(form, "d3").Y);
+                Assert.IsTrue(field > 0, "No field in " + bounds);
+
+                // Act
+                ClickBoard(form, MouseButtons.Left, point);
+
+                // Assert
+                AssertLabels(form, "Your move (Black)", 2, 2, 1);
+                PumpFor(QuietTime);
+                AssertLabels(form, "Your move (Black)", 2, 2, 1);
+            }
+        }
+
         private static string ModelPath()
         {
             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ModelFile);
@@ -608,6 +711,13 @@ namespace Reversi.Tests.GameApp
             Find<ComboBox>(form, "colorCombo").SelectedItem = color;
             Find<ComboBox>(form, "levelCombo").SelectedIndex = levelIndex;
             Find<Button>(form, "newGameButton").PerformClick();
+        }
+
+        // Raises MouseClick of the board box with the handler of the form: mouse messages sent to the hidden form do not raise it.
+        private static void ClickBoard(Form form, MouseButtons button, Point point)
+        {
+            MethodInfo raise = typeof(Control).GetMethod("OnMouseClick", BindingFlags.Instance | BindingFlags.NonPublic);
+            raise.Invoke(Find<PictureBox>(form, "boardBox"), new object[] { new MouseEventArgs(button, 1, point.X, point.Y, 0) });
         }
 
         // The first move of the computer of level 1.
@@ -862,6 +972,14 @@ namespace Reversi.Tests.GameApp
             }
 
             return true;
+        }
+
+        private static Point CellCentre(Form form, string cell)
+        {
+            Move move = Move.Parse(cell);
+            Rectangle bounds = BoardRenderer.GetCellBounds(
+                Find<PictureBox>(form, "boardBox").ClientRectangle, move.Row, move.Column);
+            return new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
         }
 
         private static int CentrePixel(Form form, int[] pixels, string cell)

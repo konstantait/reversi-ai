@@ -579,7 +579,7 @@ namespace Reversi.Tests.Controllers
             // Arrange
             var harness = new Harness();
             Turn turn = harness.AddHeld("f8");
-            string path = WritePosition(WhiteMustPassText, PlayerColor.White, 7);
+            string path = WritePosition(WhiteMustPassText, PlayerColor.White, 1);
 
             // Act
             harness.Controller.LoadGame(path, PlayerColor.White, Level(1));
@@ -588,7 +588,7 @@ namespace Reversi.Tests.Controllers
             turn.AwaitStarted();
             CollectionAssert.AreEqual(new[] { "ShowState" }, harness.View.Calls);
             GameViewState state = harness.View.LastState;
-            AssertState(state, WhiteMustPassText, PlayerColor.Black, 8, "White passes. Computer (Black) is thinking...", true);
+            AssertState(state, WhiteMustPassText, PlayerColor.Black, 2, "White passes. Computer (Black) is thinking...", true);
             Assert.IsNull(state.LastMove);
             Assert.AreEqual(0, state.Flips.Length);
             turn.Release();
@@ -1142,6 +1142,29 @@ namespace Reversi.Tests.Controllers
             AssertLoadRejected(WriteText(InvalidTransitionText()), "ArgumentException: ");
         }
 
+        // J17: A valid move from the initial position, but the numbers are 57 and 58: an error, the game and the redo stack stay.
+        [TestMethod]
+        public void LoadGame_StartsWithNumber57_ShowsErrorAndKeepsGame()
+        {
+            // Arrange
+            var history = new SnapshotStack(new[]
+            {
+                CreateBoard(InitialText).ToSnapshot(PlayerColor.Black, 57),
+                CreateBoard(AfterD3Text).ToSnapshot(PlayerColor.White, 58),
+            });
+
+            // Act & Assert
+            AssertLoadRejected(WriteText(TextOf(history)), "FormatException: ");
+        }
+
+        // J17: The initial position with the greatest number: an error, the game and the redo stack stay.
+        [TestMethod]
+        public void LoadGame_StartsWithGreatestNumber_ShowsErrorAndKeepsGame()
+        {
+            // Arrange, Act & Assert
+            AssertLoadRejected(WritePosition(InitialText, PlayerColor.Black, int.MaxValue), "FormatException: ");
+        }
+
         // J17: A failed loading during the calculation of the computer does not interrupt it.
         [TestMethod]
         public void LoadGame_InvalidFileComputerThinking_NotInterrupted()
@@ -1405,6 +1428,34 @@ namespace Reversi.Tests.Controllers
             // Assert
             AssertState(undone.State, InitialText, PlayerColor.Black, 1, "Your move (Black)", false);
             harness.AssertUnchanged(undone);
+        }
+
+        // J19: Redo during the analysis is made; the analysis is dropped without scores and errors.
+        [TestMethod]
+        public void Redo_AnalysisRunning_DropsAnalysis()
+        {
+            // Arrange
+            var evaluator = new HeldEvaluator();
+            var harness = new Harness { Evaluator = evaluator };
+            harness.Add("c3");
+            harness.Controller.NewGame(PlayerColor.Black, Level(1));
+            Play(harness.Controller, "d3");
+            harness.Controller.Undo();
+            harness.Controller.RequestAnalysis();
+            evaluator.AwaitStarted();
+            Task analysis = harness.Controller.CurrentOperation;
+
+            // Act
+            harness.Controller.Redo();
+            Seen redone = harness.Remember();
+            evaluator.Release();
+            Finish(analysis);
+
+            // Assert
+            AssertState(redone.State, AfterD3C3Text, PlayerColor.Black, 3, "Your move (Black)", false);
+            harness.AssertUnchanged(redone);
+            Assert.AreEqual(0, harness.View.Analyses.Count);
+            Assert.AreEqual(0, harness.View.Errors.Count);
         }
 
         // J19: A new game during the analysis starts; the analysis is dropped.

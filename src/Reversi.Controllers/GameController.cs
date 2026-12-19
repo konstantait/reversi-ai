@@ -283,6 +283,7 @@ namespace Reversi.Controllers
 
         /// <summary>
         /// Loads the history from the file and continues the game with a new opponent of the level and the active model.
+        /// The first position of the history must have number 1; its board may be any.
         /// Any error of the file, its format or its transitions is shown; the current game, its redo stack and
         /// the running calculation stay.
         /// </summary>
@@ -304,6 +305,13 @@ namespace Reversi.Controllers
                 using (StreamReader reader = File.OpenText(path))
                 {
                     loaded = new Game(SnapshotStack.Read(reader));
+                }
+
+                int firstNumber = ((GameSnapshot[])loaded.History)[0].MoveNumber;
+                if (firstNumber != 1)
+                {
+                    throw new FormatException(string.Format(CultureInfo.InvariantCulture,
+                        "The first position of the game must have number 1, not {0}.", firstNumber));
                 }
 
                 newOpponent = opponentFactory(level, Rules.Opponent(humanColor));
