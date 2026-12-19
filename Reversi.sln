@@ -25,6 +25,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.Rendering", "src\Re
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.Trainer", "src\Reversi.Trainer\Reversi.Trainer.csproj", "{0AA94A38-3799-4126-9E34-3986FF554CEC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.GameApp", "src\Reversi.GameApp\Reversi.GameApp.csproj", "{34A558BE-A595-4E18-B6D9-1F8EF2B80154}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Reversi.Tests", "tests\Reversi.Tests\Reversi.Tests.csproj", "{CD065602-72C9-43A6-947B-BB74BACC0FF1}"
 EndProject
 Global
@@ -73,6 +75,10 @@ Global
 		{0AA94A38-3799-4126-9E34-3986FF554CEC}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0AA94A38-3799-4126-9E34-3986FF554CEC}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{0AA94A38-3799-4126-9E34-3986FF554CEC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{34A558BE-A595-4E18-B6D9-1F8EF2B80154}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{34A558BE-A595-4E18-B6D9-1F8EF2B80154}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{34A558BE-A595-4E18-B6D9-1F8EF2B80154}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{34A558BE-A595-4E18-B6D9-1F8EF2B80154}.Release|Any CPU.Build.0 = Release|Any CPU
 		{CD065602-72C9-43A6-947B-BB74BACC0FF1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{CD065602-72C9-43A6-947B-BB74BACC0FF1}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CD065602-72C9-43A6-947B-BB74BACC0FF1}.Release|Any CPU.ActiveCfg = Release|Any CPU

@@ -74,7 +74,10 @@
     <Compile Include="Core\MoveUnitTest.cs" />
     <Compile Include="Core\PlayerUnitTest.cs" />
     <Compile Include="Core\RulesUnitTest.cs" />
+    <Compile Include="GameApp\GameMainFormIntegrationTest.cs" />
+    <Compile Include="Rendering\BoardOverlayUnitTest.cs" />
     <Compile Include="Rendering\BoardRendererUnitTest.cs" />
+    <Compile Include="Rendering\FlipAnimationUnitTest.cs" />
     <Compile Include="Rendering\LearningCurveChartUnitTest.cs" />
     <Compile Include="Trainer\MainFormIntegrationTest.cs" />
   </ItemGroup>
@@ -107,6 +110,10 @@
     <ProjectReference Include="..\..\src\Reversi.Trainer\Reversi.Trainer.csproj">
       <Project>{0AA94A38-3799-4126-9E34-3986FF554CEC}</Project>
       <Name>Reversi.Trainer</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\..\src\Reversi.GameApp\Reversi.GameApp.csproj">
+      <Project>{34A558BE-A595-4E18-B6D9-1F8EF2B80154}</Project>
+      <Name>Reversi.GameApp</Name>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

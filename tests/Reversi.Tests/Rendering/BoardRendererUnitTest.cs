@@ -297,6 +297,83 @@ namespace Reversi.Tests.Rendering
             }
         }
 
+        // D12: Bounds 203 x 160 at (10, 20): the board is 160 x 160 from (31, 20) with cells of 20. The four corner pixels
+        // of each of the 64 cells belong to this cell.
+        [TestMethod]
+        public void GetMoveAt_CornerPixelsOfEveryCell_ReturnsCell()
+        {
+            // Arrange
+            var bounds = new Rectangle(10, 20, 203, 160);
+
+            for (int row = 0; row < 8; row++)
+            {
+                for (int column = 0; column < 8; column++)
+                {
+                    int left = 31 + 20 * column;
+                    int top = 20 + 20 * row;
+                    foreach (Point point in new[]
+                    {
+                        new Point(left, top), new Point(left + 19, top), new Point(left, top + 19), new Point(left + 19, top + 19),
+                    })
+                    {
+                        // Act
+                        Move? move = BoardRenderer.GetMoveAt(bounds, point);
+
+                        // Assert
+                        Assert.AreEqual(new Move(row, column), move, point.ToString());
+                    }
+                }
+            }
+        }
+
+        // D12: The neighbours of the point (50, 39), the last pixel of a1: x + 1 is b1, y + 1 is a2.
+        [TestMethod]
+        public void GetMoveAt_BorderOfCells_SwitchesCell()
+        {
+            // Arrange
+            var bounds = new Rectangle(10, 20, 203, 160);
+
+            // Act & Assert
+            Assert.AreEqual(Move.Parse("a1"), BoardRenderer.GetMoveAt(bounds, new Point(50, 39)));
+            Assert.AreEqual(Move.Parse("b1"), BoardRenderer.GetMoveAt(bounds, new Point(51, 39)));
+            Assert.AreEqual(Move.Parse("a2"), BoardRenderer.GetMoveAt(bounds, new Point(50, 40)));
+            Assert.AreEqual(Move.Parse("b2"), BoardRenderer.GetMoveAt(bounds, new Point(51, 40)));
+        }
+
+        // D12: The points next to the square of the board on its four sides, in the margins of the bounds
+        // and outside the bounds give null.
+        [TestMethod]
+        public void GetMoveAt_OutsideBoard_ReturnsNull()
+        {
+            // Arrange
+            var bounds = new Rectangle(10, 20, 203, 160);
+
+            foreach (Point point in new[]
+            {
+                new Point(30, 100), new Point(191, 100), new Point(100, 19), new Point(100, 180),
+                new Point(10, 20), new Point(212, 179), new Point(0, 0), new Point(-100, -100), new Point(1000, 1000),
+            })
+            {
+                // Act
+                Move? move = BoardRenderer.GetMoveAt(bounds, point);
+
+                // Assert
+                Assert.IsNull(move, point.ToString());
+            }
+        }
+
+        // D12: Bounds 7 x 100 and 100 x 7 are rejected with ArgumentException.
+        [TestMethod]
+        public void GetMoveAt_SideBelowEight_ThrowsArgumentException()
+        {
+            // Arrange
+            var point = new Point(3, 3);
+
+            // Act & Assert
+            Assert.ThrowsException<ArgumentException>(() => BoardRenderer.GetMoveAt(new Rectangle(0, 0, 7, 100), point));
+            Assert.ThrowsException<ArgumentException>(() => BoardRenderer.GetMoveAt(new Rectangle(0, 0, 100, 7), point));
+        }
+
         // Draws the board into the bitmap through Graphics.FromImage.
         private static void DrawBoard(Bitmap bitmap, Rectangle bounds, Board board)
         {

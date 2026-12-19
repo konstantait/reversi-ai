@@ -66,6 +66,23 @@ namespace Reversi.Rendering
         }
 
         /// <summary>
+        /// Returns the move to the cell whose rectangle (see <see cref="GetCellBounds"/>) contains the point,
+        /// or null when the point is outside the board square.
+        /// </summary>
+        /// <exception cref="ArgumentException">The width or the height of the bounds is less than 8.</exception>
+        public static Move? GetMoveAt(Rectangle bounds, Point point)
+        {
+            Rectangle board = GetBoardBounds(bounds);
+            if (!board.Contains(point))
+            {
+                return null;
+            }
+
+            int cell = board.Width / BoardSize;
+            return new Move((point.Y - board.Y) / cell, (point.X - board.X) / cell);
+        }
+
+        /// <summary>
         /// Fills the board square with BoardColor, draws 9 vertical and 9 horizontal grid lines and a filled ellipse
         /// for every disc, with a margin of cell / 8 on each side. The board is not changed.
         /// </summary>
